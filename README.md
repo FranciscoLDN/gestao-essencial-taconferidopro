@@ -23,6 +23,15 @@ prestador de serviço). Preço de lançamento: **R$ 79/mês**.
   histórico de atendimentos, quanto já gastou e botão de WhatsApp.
 - **Comissões**: por profissional, período hoje / 7 dias / mês, detalhe atrás de
   "ver detalhes" e botão **Pagar** (sai do caixa do dia como despesa).
+- **Relatórios**: período hoje / 7 dias / este mês / personalizado (de–até), com
+  **entrou / saiu / sobrou**, entrou por forma de pagamento, **quem deve**
+  (todo o fiado em aberto), **para onde foi** (despesas somadas), atendimentos
+  do período, comissões por profissional e lançamentos (detalhe atrás de
+  "ver detalhes"). Botões **PDF (imprimir)** — impressão limpa, salvar como
+  PDF no navegador — e **Excel (CSV)** — arquivo CSV separado por ";" com
+  vírgula decimal, que abre direto no Excel com valores somáveis. Tela, PDF e
+  Excel usam a mesma conta, então os números batem. Atalho no fechamento do
+  Caixa. Relatório é só leitura: corrigir valor é na Agenda/Caixa.
 - **Ajustes**: link de agendamento do cliente, serviços e preços, profissionais e
   % de comissão, nome do negócio e restaurar dados de exemplo.
 - **Link do cliente** (`?agendar` no endereço): o cliente escolhe serviço →
