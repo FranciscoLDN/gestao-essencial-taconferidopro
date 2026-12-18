@@ -204,8 +204,21 @@ function cardAgendamento(a) {
         <a class="btn btn-wa" style="text-decoration:none" target="_blank" rel="noopener" href="${waLink(c.telefone, lembrete)}">WhatsApp</a>
         ${a.status === "agendado" ? `<button class="btn" onclick="mudarStatus('${a.id}','confirmado')">Confirmar</button>` : ""}
         <button class="btn ghost" onclick="menuAgendamento('${a.id}')">Mais</button>
+      </div>
+      <div class="actions secondary">
+        <button class="btn small" onclick="editarAgendamento('${a.id}')">✎ Editar</button>
+        <button class="btn small danger-soft" onclick="excluirAgendamento('${a.id}')">Excluir</button>
       </div>` : ""}
-      ${a.status === "concluido" ? `<div class="small muted" style="margin-top:6px">Pago: ${esc(a.pagamento)} • comissão de ${esc(p.nome)}: ${BRL(s.preco * p.comissao / 100)}</div>` : ""}
+      ${a.status === "concluido" ? (() => { const e = db.caixa.find(x => x.agendamentoId === a.id); return `
+        <div class="small muted" style="margin-top:6px">${e && !e.recebido ? "Fiado em aberto" : "Pago"}: ${esc(a.pagamento)}${e ? " • " + BRL(e.valor) + " • comissão de " + esc(p.nome) + ": " + BRL(e.comissaoValor) + (e.comissaoPaga ? " (já paga)" : "") : ""}</div>
+        <div class="actions secondary">
+          <button class="btn small" onclick="verNoCaixa('${a.data}')">Ver no caixa</button>
+          <button class="btn small danger-soft" onclick="excluirAgendamento('${a.id}')">Excluir e estornar</button>
+        </div>`; })() : ""}
+      ${a.status === "faltou" ? `<div class="actions secondary">
+          <button class="btn small" onclick="reabrirAgendamento('${a.id}')">Reabrir</button>
+          <button class="btn small danger-soft" onclick="excluirAgendamento('${a.id}')">Excluir</button>
+        </div>` : ""}
     </div></div>`;
 }
 
@@ -218,14 +231,50 @@ window.menuAgendamento = id => {
   const a = db.agendamentos.find(x => x.id === id), c = cliDe(a.clienteId);
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
     <h2>${esc(c.nome)}</h2><p class="sub">${a.hora} • ${esc(servDe(a.servicoId).nome)} com ${esc(profDe(a.profissionalId).nome)}</p>
+    <button class="btn block" style="margin-bottom:10px" onclick="editarAgendamento('${id}')">✎ Editar agendamento</button>
     <button class="btn block" style="margin-bottom:10px" onclick="registrarFalta('${id}')">Cliente faltou</button>
-    <button class="btn block danger" onclick="mudarStatus('${id}','cancelado');fecharModal()">Cancelar agendamento</button>`);
+    <button class="btn block" style="margin-bottom:10px" onclick="mudarStatus('${id}','cancelado');fecharModal()">Cancelar agendamento</button>
+    <button class="btn block danger" onclick="excluirAgendamento('${id}')">Excluir agendamento</button>`);
 };
 window.registrarFalta = id => {
   const a = db.agendamentos.find(x => x.id === id), c = cliDe(a.clienteId);
   a.status = "faltou"; c.faltas = (c.faltas || 0) + 1;
   salvar(); fecharModal(); render();
   toast(`Falta registrada para ${c.nome.split(" ")[0]} (${c.faltas} no total)`);
+};
+
+window.verNoCaixa = data => { dataCaixa = data; tela = "caixa"; fecharModal(); render(); };
+window.verNaAgenda = data => { dataAgenda = data; tela = "agenda"; fecharModal(); render(); };
+window.editarAgendamento = id => {
+  const a = db.agendamentos.find(x => x.id === id); if (!a) return;
+  if (a.status === "concluido") return toast("Atendimento concluído não se edita direto: exclua e estorne, depois agende e conclua de novo");
+  na = { editandoId: id, clienteId: a.clienteId, profissionalId: a.profissionalId, servicoId: a.servicoId, data: a.data, hora: a.hora, nome: "", tel: "" };
+  desenharNovoAgendamento();
+};
+window.excluirAgendamento = id => {
+  const a = db.agendamentos.find(x => x.id === id); if (!a) return;
+  const c = cliDe(a.clienteId), s = servDe(a.servicoId);
+  const e = db.caixa.find(x => x.agendamentoId === id);
+  if (a.status === "concluido" && e && e.comissaoPaga)
+    return alert("Não dá para excluir: a comissão deste atendimento já foi paga e saiu do caixa. Excluir agora quebraria o fechamento. Se o valor estava errado, lance um ajuste manual em Caixa (recebimento ou despesa) explicando na descrição.");
+  let efeito = "Ele sai da agenda de vez (diferente de cancelar, que só tira do dia).";
+  if (a.status === "concluido" && e) efeito = e.recebido
+    ? `Isso ESTORNA o lançamento de ${BRL(e.valor)} no caixa e a comissão de ${BRL(e.comissaoValor)} de ${profDe(a.profissionalId).nome}.`
+    : `Isso apaga o fiado em aberto de ${BRL(e.valor)} em Caixa › A receber (a comissão ainda não tinha contado).`;
+  if (a.status === "faltou") efeito = `A falta registrada para ${c.nome.split(" ")[0]} também é retirada do cadastro.`;
+  if (!confirm(`Excluir o agendamento de ${c.nome} (${s.nome}, ${fmtDataCurta(a.data)} às ${a.hora})?\n\n${efeito}`)) return;
+  if (a.status === "faltou") { const cli = db.clientes.find(x => x.id === a.clienteId); if (cli) cli.faltas = Math.max(0, (cli.faltas || 0) - 1); }
+  db.caixa = db.caixa.filter(x => x.agendamentoId !== id);
+  db.agendamentos = db.agendamentos.filter(x => x.id !== id);
+  salvar(); fecharModal(); render();
+  toast(a.status === "concluido" ? "Agendamento excluído e caixa/comissão estornados" : "Agendamento excluído");
+};
+window.reabrirAgendamento = id => {
+  const a = db.agendamentos.find(x => x.id === id); if (!a) return;
+  const cli = db.clientes.find(x => x.id === a.clienteId);
+  if (cli) cli.faltas = Math.max(0, (cli.faltas || 0) - 1);
+  a.status = "agendado"; salvar(); render();
+  toast("Agendamento reaberto e falta retirada do cadastro");
 };
 
 /* concluir atendimento -> caixa + comissão */
@@ -278,9 +327,10 @@ window.confirmarConclusao = () => {
 
 /* ---------------- novo agendamento (balcão) ---------------- */
 const HORARIOS = ["08:00","08:30","09:00","09:30","10:00","10:30","11:00","11:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30","18:00","18:30"];
-function horarioOcupado(profId, data, hora, duracao) {
+function horarioOcupado(profId, data, hora, duracao, ignorarId) {
   const ini = hora.split(":").map(Number), iniMin = ini[0] * 60 + ini[1], fimMin = iniMin + duracao;
   return db.agendamentos.some(a => {
+    if (a.id === ignorarId) return false;
     if (a.profissionalId !== profId || a.data !== data || ["cancelado", "faltou"].includes(a.status)) return false;
     const [h, m] = a.hora.split(":").map(Number), aIni = h * 60 + m, aFim = aIni + servDe(a.servicoId).duracao;
     return iniMin < aFim && fimMin > aIni;
@@ -289,7 +339,7 @@ function horarioOcupado(profId, data, hora, duracao) {
 
 let na = null; // estado do novo agendamento
 window.novoAgendamento = () => {
-  na = { clienteId: "", profissionalId: db.profissionais.find(p => p.ativo)?.id || "", servicoId: db.servicos.find(s => s.ativo)?.id || "", data: dataAgenda, hora: "" };
+  na = { editandoId: "", clienteId: "", profissionalId: db.profissionais.find(p => p.ativo)?.id || "", servicoId: db.servicos.find(s => s.ativo)?.id || "", data: dataAgenda, hora: "", nome: "", tel: "" };
   desenharNovoAgendamento();
 };
 function desenharNovoAgendamento() {
@@ -299,7 +349,7 @@ function desenharNovoAgendamento() {
   if (telAtual) na.tel = telAtual.value;
   const s = servDe(na.servicoId);
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
-    <h2>Novo agendamento</h2><p class="sub">Escolha cliente, serviço, profissional e horário.</p>
+    <h2>${na.editandoId ? "Editar agendamento" : "Novo agendamento"}</h2><p class="sub">Escolha cliente, serviço, profissional e horário.</p>
     <div class="field"><label>Cliente</label>
       <select id="na-cliente" onchange="na.clienteId=this.value">
         <option value="">— cliente novo (preencher abaixo) —</option>
@@ -312,22 +362,22 @@ function desenharNovoAgendamento() {
     </div>
     <div class="field"><label>Serviço</label>
       <select onchange="na.servicoId=this.value;na.hora='';desenharNovoAgendamento()">
-        ${db.servicos.filter(x => x.ativo).map(x =>
-          `<option value="${x.id}" ${na.servicoId === x.id ? "selected" : ""}>${esc(x.nome)} — ${BRL(x.preco)} (${x.duracao} min)</option>`).join("")}
+        ${db.servicos.filter(x => x.ativo || x.id === na.servicoId).map(x =>
+          `<option value="${x.id}" ${na.servicoId === x.id ? "selected" : ""}>${esc(x.nome)} — ${BRL(x.preco)} (${x.duracao} min)${x.ativo ? "" : " — inativo"}</option>`).join("")}
       </select></div>
     <div class="field"><label>Profissional</label>
-      <div class="pick">${db.profissionais.filter(p => p.ativo).map(p => `
+      <div class="pick">${db.profissionais.filter(p => p.ativo || p.id === na.profissionalId).map(p => `
         <button class="${na.profissionalId === p.id ? "sel" : ""}" onclick="na.profissionalId='${p.id}';na.hora='';desenharNovoAgendamento()">
           <b><span class="dot" style="background:${p.cor};display:inline-block;vertical-align:-1px;margin-right:6px"></span>${esc(p.nome)}</b>
-          <span>${esc(p.funcao)}</span></button>`).join("")}</div></div>
+          <span>${esc(p.funcao)}${p.ativo ? "" : " — inativo"}</span></button>`).join("")}</div></div>
     <div class="field"><label>Dia</label>
       <input type="date" value="${na.data}" onchange="na.data=this.value;na.hora='';desenharNovoAgendamento()"></div>
     <div class="field"><label>Horário livre</label>
       <div class="slots">${HORARIOS.map(h => {
-        const ocupado = horarioOcupado(na.profissionalId, na.data, h, s.duracao);
+        const ocupado = horarioOcupado(na.profissionalId, na.data, h, s.duracao, na.editandoId);
         return `<button class="slot ${na.hora === h ? "sel" : ""}" ${ocupado ? "disabled" : ""} onclick="na.hora='${h}';desenharNovoAgendamento()">${h}</button>`;
       }).join("")}</div></div>
-    <button class="btn primary block" onclick="salvarAgendamento()">Agendar ${na.hora ? "às " + na.hora : ""}</button>`);
+    <button class="btn primary block" onclick="salvarAgendamento()">${na.editandoId ? "Salvar alterações" : "Agendar"} ${na.hora ? "às " + na.hora : ""}</button>`);
 }
 window.desenharNovoAgendamento = desenharNovoAgendamento;
 window.salvarAgendamento = () => {
@@ -339,11 +389,24 @@ window.salvarAgendamento = () => {
     db.clientes.push(novo); clienteId = novo.id;
   }
   if (!na.hora) return toast("Escolha um horário");
-  db.agendamentos.push({ id: uid(), clienteId, profissionalId: na.profissionalId, servicoId: na.servicoId, data: na.data, hora: na.hora, status: "agendado", origem: "balcao", pagamento: "" });
+  if (horarioOcupado(na.profissionalId, na.data, na.hora, servDe(na.servicoId).duracao, na.editandoId))
+    return toast("Esse horário já está ocupado para esse profissional — escolha outro");
+  if (na.editandoId) {
+    const a = db.agendamentos.find(x => x.id === na.editandoId);
+    Object.assign(a, { clienteId, profissionalId: na.profissionalId, servicoId: na.servicoId, data: na.data, hora: na.hora });
+  } else {
+    db.agendamentos.push({ id: uid(), clienteId, profissionalId: na.profissionalId, servicoId: na.servicoId, data: na.data, hora: na.hora, status: "agendado", origem: "balcao", pagamento: "" });
+  }
   dataAgenda = na.data;
   salvar(); fecharModal(); tela = "agenda"; render();
-  toast(`✓ Agendado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`);
+  toast(na.editandoId ? `✓ Agendamento atualizado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`
+                       : `✓ Agendado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`);
 };
+
+/* lançamento gerado por outra ação não se edita/exclui direto no caixa:
+   mostra a origem e leva à tela certa, para não quebrar caixa/comissão */
+const ehAutomatico = e => !!e.agendamentoId || e.origem === "comissao" ||
+  (e.tipo === "saida" && e.descricao.startsWith("Comissão — ")); // pagamentos antigos, sem marca de origem
 
 /* ================= CAIXA ================= */
 function telaCaixa() {
@@ -377,20 +440,29 @@ function telaCaixa() {
         const msg = `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. Passando para lembrar do valor em aberto de ${BRL(e.valor)} (${e.descricao.split(" — ")[0]}, dia ${fmtDataCurta(e.data)}). Quando puder, pode pagar no Pix. Obrigado!`;
         return `<div class="list-item"><div class="grow">
             <div class="bold">${esc(c.nome)} <span class="badge b-fiado">fiado</span></div>
-            <div class="small muted">${esc(e.descricao)} • ${fmtDataCurta(e.data)}</div></div>
+            <div class="small muted">${esc(e.descricao)} • ${fmtDataCurta(e.data)} • veio do atendimento concluído</div></div>
           <b class="money">${BRL(e.valor)}</b>
-          <a class="btn btn-wa" style="text-decoration:none;padding:10px 13px;min-height:46px" target="_blank" rel="noopener" href="${waLink(c.telefone, msg)}">Cobrar</a>
-          <button class="btn" style="padding:10px 13px;min-height:46px" onclick="receberFiado('${e.id}')">Recebi</button>
+          <div class="item-actions">
+            <a class="btn btn-wa small" style="text-decoration:none" target="_blank" rel="noopener" href="${waLink(c.telefone, msg)}">Cobrar</a>
+            <button class="btn small" onclick="receberFiado('${e.id}')">Recebi</button>
+            ${e.agendamentoId ? `<button class="btn small ghost" onclick="verNaAgenda('${e.data}')">Ver agendamento</button>` : ""}
+          </div>
         </div>`; }).join("")}
         <p class="small muted" style="margin:10px 0 0">A mensagem vai pronta, você confere e envia uma a uma pelo seu WhatsApp.</p></div>` : ""}
     <div class="section-title">Lançamentos</div>
     <div class="card">${doDia.length ? doDia.map(e => `
       <div class="list-item"><div class="grow">
-          <div class="bold">${esc(e.descricao)} ${!e.recebido ? '<span class="badge b-fiado">fiado</span>' : ""}</div>
-          <div class="small muted">${esc(e.forma)}${e.profissionalId ? " • " + esc(profDe(e.profissionalId).nome) : ""}${e.comissaoValor && e.recebido ? " • comissão " + BRL(e.comissaoValor) : ""}</div></div>
+          <div class="bold">${esc(e.descricao)} ${!e.recebido ? '<span class="badge b-fiado">fiado</span>' : ""}${ehAutomatico(e) ? ' <span class="badge b-auto">automático</span>' : ""}</div>
+          <div class="small muted">${esc(e.forma)}${e.profissionalId ? " • " + esc(profDe(e.profissionalId).nome) : ""}${e.comissaoValor && e.recebido ? " • comissão " + BRL(e.comissaoValor) + (e.comissaoPaga ? " (paga)" : "") : ""}${e.agendamentoId ? " • veio do atendimento concluído" : e.origem === "comissao" || (e.tipo === "saida" && e.descricao.startsWith("Comissão — ")) ? " • veio do pagamento em Comissões" : ""}</div></div>
         <b class="money ${e.tipo === "entrada" ? "pos" : "neg"}">${e.tipo === "entrada" ? "+" : "−"} ${BRL(e.valor)}</b>
-        <button class="btn ghost" onclick="excluirLancamento('${e.id}')" aria-label="Excluir">✕</button>
+        <div class="item-actions">
+        ${e.agendamentoId ? `<button class="btn small ghost" onclick="verNaAgenda('${e.data}')">Ver agendamento</button>`
+          : ehAutomatico(e) ? `<button class="btn small ghost" onclick="irPara('comissoes')">Ver comissões</button>`
+          : `<button class="btn small" onclick="editarLancamento('${e.id}')">✎ Editar</button>
+             <button class="btn small danger-soft" onclick="excluirLancamento('${e.id}')">Excluir</button>`}
+        </div>
       </div>`).join("") : '<div class="empty"><b>Nada lançado neste dia</b>Conclua um atendimento na Agenda ou lance manualmente.</div>'}
+      <p class="small muted" style="margin:10px 0 0">Lançamento <b>automático</b> (de atendimento concluído ou de comissão paga) não se edita nem exclui aqui, para não quebrar a conta: toque em “Ver agendamento” e exclua lá, que o caixa e a comissão estornam juntos. Lançamento manual você edita e exclui na própria linha.</p>
     </div>
     <div class="section-title">Fechamento do dia</div>
     <div class="card">
@@ -404,33 +476,63 @@ function telaCaixa() {
     </div>`;
 }
 window.mudarDataCaixa = n => { dataCaixa = addDias(dataCaixa, n); render(); };
+let fiadoId = null, fiadoForma = "Pix";
 window.receberFiado = id => {
   const e = db.caixa.find(x => x.id === id); if (!e) return;
-  e.recebido = true; e.forma = "Pix"; e.data = hojeISO();
-  salvar(); render(); toast(`✓ ${BRL(e.valor)} recebido de ${cliDe(e.clienteId).nome.split(" ")[0]}`);
+  fiadoId = id; fiadoForma = "Pix";
+  abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
+    <h2>Receber fiado</h2>
+    <p class="sub">${esc(cliDe(e.clienteId).nome)} • ${BRL(e.valor)} (${esc(e.descricao)})</p>
+    <div class="field"><label>Como o cliente pagou?</label>
+      <div class="paymethods" style="grid-template-columns:repeat(3,1fr)" id="fiado-formas">
+        ${["Pix", "Cartão", "Dinheiro"].map(f =>
+          `<button class="${f === "Pix" ? "sel" : ""}" onclick="fiadoForma='${f}';document.querySelectorAll('#fiado-formas button').forEach(b=>b.classList.toggle('sel',b.textContent==='${f}'))">${f}</button>`).join("")}
+      </div>
+      <div class="hint">Entra no caixa de hoje e a comissão de ${esc(profDe(e.profissionalId).nome)} (${BRL(e.comissaoValor)}) passa a contar a partir de agora.</div>
+    </div>
+    <button class="btn primary block" onclick="confirmarRecebimentoFiado()">Confirmar recebimento</button>`);
+};
+window.confirmarRecebimentoFiado = () => {
+  const e = db.caixa.find(x => x.id === fiadoId); if (!e) return;
+  e.recebido = true; e.forma = fiadoForma; e.data = hojeISO();
+  const a = db.agendamentos.find(x => x.id === e.agendamentoId);
+  if (a) a.pagamento = fiadoForma;
+  salvar(); fecharModal(); render(); toast(`✓ ${BRL(e.valor)} recebido de ${cliDe(e.clienteId).nome.split(" ")[0]} (${fiadoForma})`);
 };
 window.excluirLancamento = id => {
-  db.caixa = db.caixa.filter(e => e.id !== id);
-  salvar(); render(); toast("Lançamento excluído");
+  const e = db.caixa.find(x => x.id === id); if (!e) return;
+  if (ehAutomatico(e)) return toast("Lançamento automático não se exclui aqui — exclua o agendamento na Agenda, que estorna tudo junto");
+  if (!confirm(`Excluir o lançamento "${e.descricao}" de ${BRL(e.valor)} (${fmtDataCurta(e.data)})?\n\nO ${e.tipo === "entrada" ? "entrou" : "saiu"} e o saldo do dia mudam na hora.`)) return false;
+  db.caixa = db.caixa.filter(x => x.id !== id);
+  salvar(); render(); toast("Lançamento excluído"); return true;
 };
-let lancTipo = "entrada";
-window.lancamentoManual = tipo => {
-  lancTipo = tipo;
+let lancTipo = "entrada", lancEditId = "";
+window.lancamentoManual = tipo => { lancTipo = tipo; lancEditId = ""; desenharLancamento(null); };
+window.editarLancamento = id => {
+  const e = db.caixa.find(x => x.id === id); if (!e) return;
+  if (ehAutomatico(e)) return toast("Lançamento automático não se edita aqui — veja a origem na linha");
+  lancTipo = e.tipo; lancEditId = id; desenharLancamento(e);
+};
+function desenharLancamento(e) {
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
-    <h2>${tipo === "entrada" ? "Novo recebimento" : "Nova despesa"}</h2>
-    <p class="sub">${tipo === "entrada" ? "Venda avulsa, produto, sinal…" : "Produto, conta, taxa…"}</p>
-    <div class="field"><label>Descrição</label><input id="lm-desc" placeholder="${tipo === "entrada" ? "Ex.: venda de shampoo" : "Ex.: produtos de limpeza"}"></div>
+    <h2>${e ? "Editar lançamento" : lancTipo === "entrada" ? "Novo recebimento" : "Nova despesa"}</h2>
+    <p class="sub">${lancTipo === "entrada" ? "Venda avulsa, produto, sinal…" : "Produto, conta, taxa…"}</p>
+    <div class="field"><label>Descrição</label><input id="lm-desc" placeholder="${lancTipo === "entrada" ? "Ex.: venda de shampoo" : "Ex.: produtos de limpeza"}" value="${e ? esc(e.descricao) : ""}"></div>
     <div class="grid2">
-      <div class="field"><label>Valor (R$)</label><input id="lm-valor" type="number" inputmode="decimal" step="0.01" min="0"></div>
-      <div class="field"><label>Forma</label><select id="lm-forma"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select></div>
+      <div class="field"><label>Valor (R$)</label><input id="lm-valor" type="number" inputmode="decimal" step="0.01" min="0" value="${e ? e.valor.toFixed(2) : ""}"></div>
+      <div class="field"><label>Forma</label><select id="lm-forma">${["Pix", "Cartão", "Dinheiro"].map(f => `<option ${e && e.forma === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
     </div>
-    <button class="btn primary block" onclick="salvarLancamento()">Lançar no caixa</button>`);
-};
+    <div class="field"><label>Data</label><input id="lm-data" type="date" value="${e ? e.data : dataCaixa}"></div>
+    <button class="btn primary block" onclick="salvarLancamento()">${e ? "Salvar alterações" : "Lançar no caixa"}</button>
+    ${e ? `<button class="btn danger block" style="margin-top:10px" onclick="if(excluirLancamento('${e.id}'))fecharModal()">Excluir lançamento</button>` : ""}`);
+}
 window.salvarLancamento = () => {
-  const desc = $("#lm-desc").value.trim(), valor = parseFloat($("#lm-valor").value) || 0;
+  const desc = $("#lm-desc").value.trim(), valor = parseFloat($("#lm-valor").value) || 0, data = $("#lm-data").value || dataCaixa;
   if (!desc || valor <= 0) return toast("Preencha descrição e valor");
-  db.caixa.push({ id: uid(), data: dataCaixa, tipo: lancTipo, descricao: desc, valor, forma: $("#lm-forma").value, agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true });
-  salvar(); fecharModal(); render(); toast("✓ Lançado no caixa");
+  if (lancEditId) Object.assign(db.caixa.find(x => x.id === lancEditId), { descricao: desc, valor, forma: $("#lm-forma").value, data });
+  else db.caixa.push({ id: uid(), data, tipo: lancTipo, descricao: desc, valor, forma: $("#lm-forma").value, agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true });
+  dataCaixa = data;
+  salvar(); fecharModal(); render(); toast(lancEditId ? "✓ Lançamento atualizado" : "✓ Lançado no caixa");
 };
 
 /* ================= CLIENTES ================= */
@@ -448,22 +550,42 @@ function telaClientes() {
         <div class="grow"><div class="bold">${esc(c.nome)}</div>
           <div class="small muted">${esc(c.telefone || "sem telefone")} • ${atend} atendimento(s)</div></div>
         ${c.faltas ? `<span class="badge ${c.faltas >= 2 ? "b-faltou" : "b-fiado"}">${c.faltas} falta(s)</span>` : ""}
-        <span class="muted">›</span></div>`;
+        <span class="muted">›</span>
+        <div class="item-actions">
+          <button class="btn small" onclick="event.stopPropagation();editarCliente('${c.id}')">✎ Editar</button>
+          <button class="btn small danger-soft" onclick="event.stopPropagation();excluirCliente('${c.id}')">Excluir</button>
+        </div></div>`;
     }).join("") : '<div class="empty"><b>Nenhum cliente encontrado</b></div>'}</div>`;
 }
-window.novoCliente = () => {
+window.novoCliente = () => desenharCliente(null);
+window.editarCliente = id => desenharCliente(db.clientes.find(c => c.id === id) || null);
+function desenharCliente(c) {
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
-    <h2>Novo cliente</h2><p class="sub">Só nome e WhatsApp já bastam.</p>
-    <div class="field"><label>Nome</label><input id="nc-nome" placeholder="Nome completo"></div>
-    <div class="field"><label>WhatsApp</label><input id="nc-tel" inputmode="tel" placeholder="(11) 9...."></div>
-    <div class="field"><label>Observação (opcional)</label><input id="nc-obs" placeholder="Ex.: prefere sábado"></div>
-    <button class="btn primary block" onclick="salvarCliente()">Salvar cliente</button>`);
-};
-window.salvarCliente = () => {
+    <h2>${c ? "Editar cliente" : "Novo cliente"}</h2><p class="sub">Só nome e WhatsApp já bastam.${c && c.faltas ? ` Faltas registradas: ${c.faltas} (não mudam ao editar).` : ""}</p>
+    <div class="field"><label>Nome</label><input id="nc-nome" placeholder="Nome completo" value="${c ? esc(c.nome) : ""}"></div>
+    <div class="field"><label>WhatsApp</label><input id="nc-tel" inputmode="tel" placeholder="(11) 9...." value="${c ? esc(c.telefone) : ""}"></div>
+    <div class="field"><label>Observação (opcional)</label><input id="nc-obs" placeholder="Ex.: prefere sábado" value="${c ? esc(c.obs || "") : ""}"></div>
+    <button class="btn primary block" onclick="salvarCliente('${c ? c.id : ""}')">${c ? "Salvar alterações" : "Salvar cliente"}</button>
+    ${c ? `<button class="btn danger block" style="margin-top:10px" onclick="excluirCliente('${c.id}')">Excluir cliente</button>` : ""}`);
+}
+window.salvarCliente = id => {
   const nome = $("#nc-nome").value.trim();
   if (!nome) return toast("Digite o nome do cliente");
-  db.clientes.push({ id: uid(), nome, telefone: $("#nc-tel").value.trim(), faltas: 0, obs: $("#nc-obs").value.trim() });
-  salvar(); fecharModal(); render(); toast("✓ Cliente salvo");
+  if (id) Object.assign(db.clientes.find(c => c.id === id), { nome, telefone: $("#nc-tel").value.trim(), obs: $("#nc-obs").value.trim() });
+  else db.clientes.push({ id: uid(), nome, telefone: $("#nc-tel").value.trim(), faltas: 0, obs: $("#nc-obs").value.trim() });
+  salvar(); fecharModal(); render(); toast(id ? "✓ Cliente atualizado" : "✓ Cliente salvo");
+};
+window.excluirCliente = id => {
+  const c = db.clientes.find(x => x.id === id); if (!c) return;
+  const fiado = db.caixa.filter(e => e.clienteId === id && !e.recebido);
+  if (fiado.length) return alert(`${c.nome} tem ${BRL(fiado.reduce((t, e) => t + e.valor, 0))} de fiado em aberto. Receba ou estorne o atendimento na Agenda antes de excluir o cadastro — senão a cobrança perde o cliente.`);
+  const ags = db.agendamentos.filter(a => a.clienteId === id && a.status !== "cancelado");
+  const futuros = ags.filter(a => ["agendado", "confirmado"].includes(a.status));
+  if (ags.length) return alert(`${c.nome} tem ${ags.length} agendamento(s) no histórico${futuros.length ? ` (${futuros.length} ainda por fazer)` : ""}. Excluir o cadastro apagaria esse histórico e deixaria o caixa sem dono. Caminho certo: exclua os agendamentos na Agenda (os concluídos estornam caixa e comissão) e depois exclua o cliente. Para só corrigir nome/telefone, use Editar.`);
+  if (!confirm(`Excluir o cadastro de ${c.nome}? Ele não tem agendamentos nem fiado; sai da lista de clientes de vez.`)) return;
+  db.clientes = db.clientes.filter(x => x.id !== id);
+  db.agendamentos = db.agendamentos.filter(a => a.clienteId !== id); // só cancelados restam aqui
+  salvar(); fecharModal(); render(); toast("Cliente excluído");
 };
 window.detalheCliente = id => {
   const c = cliDe(id);
@@ -479,13 +601,18 @@ window.detalheCliente = id => {
       <div class="box"><span>Faltas</span><b>${c.faltas || 0}</b></div>
     </div>
     ${aberto ? `<p class="small" style="color:var(--amber);font-weight:700">Tem ${BRL(aberto)} em aberto (fiado) — cobre em Caixa › A receber.</p>` : ""}
-    ${c.telefone ? `<a class="btn btn-wa block" style="text-decoration:none;margin-bottom:14px" target="_blank" rel="noopener"
+    ${c.telefone ? `<a class="btn btn-wa block" style="text-decoration:none;margin-bottom:10px" target="_blank" rel="noopener"
       href="${waLink(c.telefone, `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}.`)}">Chamar no WhatsApp</a>` : ""}
+    <div class="row" style="gap:10px;margin-bottom:14px">
+      <button class="btn grow" onclick="editarCliente('${c.id}')">✎ Editar cliente</button>
+      <button class="btn danger grow" onclick="excluirCliente('${c.id}')">Excluir</button>
+    </div>
     <div class="section-title">Histórico</div>
     ${hist.length ? hist.map(a => `<div class="list-item">
         <div class="grow"><div class="bold">${esc(servDe(a.servicoId).nome)} com ${esc(profDe(a.profissionalId).nome)}</div>
         <div class="small muted">${fmtDataCurta(a.data)} às ${a.hora}</div></div>
-        <span class="badge b-${a.status}">${STATUS[a.status]}</span></div>`).join("")
+        <span class="badge b-${a.status}">${STATUS[a.status]}</span>
+        <button class="btn small ghost" onclick="verNaAgenda('${a.data}')">Ver na agenda</button></div>`).join("")
       : '<p class="muted small">Nenhum atendimento ainda.</p>'}`);
 };
 
@@ -508,7 +635,7 @@ function telaComissoes() {
       <div class="box"><span>A pagar no período</span><b class="money">${BRL(totalPagar)}</b></div>
       <div class="box"><span>Atendimentos</span><b>${lanc.length}</b></div>
     </div>
-    ${db.profissionais.filter(p => p.ativo).map(p => {
+    ${db.profissionais.filter(p => p.ativo || lanc.some(e => e.profissionalId === p.id)).map(p => {
       const dele = lanc.filter(e => e.profissionalId === p.id);
       const aPagar = dele.filter(e => !e.comissaoPaga).reduce((s, e) => s + e.comissaoValor, 0);
       const pago = dele.filter(e => e.comissaoPaga).reduce((s, e) => s + e.comissaoValor, 0);
@@ -516,27 +643,29 @@ function telaComissoes() {
       return `<div class="card">
         <div class="row"><span class="dot" style="background:${p.cor};width:14px;height:14px"></span>
           <div class="grow"><div class="bold">${esc(p.nome)}</div>
-          <div class="small muted">${esc(p.funcao)} • ${p.comissao}% • faturou ${BRL(faturado)}</div></div>
+          <div class="small muted">${esc(p.funcao)} • ${p.comissao}% • faturou ${BRL(faturado)}${p.ativo ? "" : " • inativo"}</div></div>
           <div style="text-align:right"><div class="small muted">a pagar</div><b class="money" style="font-size:18px">${BRL(aPagar)}</b></div></div>
         ${pago ? `<div class="small muted" style="margin-top:6px">Já pago no período: ${BRL(pago)}</div>` : ""}
         <details class="more"><summary>ver detalhes (${dele.length} atendimento(s))</summary>
           ${dele.length ? dele.slice().reverse().map(e => `<div class="list-item">
-            <div class="grow"><div>${esc(e.descricao)}</div><div class="small muted">${fmtDataCurta(e.data)} • ${esc(e.forma)}${e.comissaoPaga ? " • comissão paga" : ""}</div></div>
-            <span class="money">${BRL(e.valor)}</span><b class="money pos">${BRL(e.comissaoValor)}</b></div>`).join("")
+            <div class="grow"><div>${esc(e.descricao)}</div><div class="small muted">${fmtDataCurta(e.data)} • ${esc(e.forma)}${e.comissaoPaga ? " • comissão paga" : ""} • veio do atendimento concluído</div></div>
+            <span class="money">${BRL(e.valor)}</span><b class="money pos">${BRL(e.comissaoValor)}</b>
+            ${e.agendamentoId ? `<div class="item-actions"><button class="btn small ghost" onclick="verNaAgenda('${e.data}')">Ver agendamento</button></div>` : ""}</div>`).join("")
             : '<p class="muted small">Nenhum atendimento no período.</p>'}
         </details>
         ${aPagar > 0 ? `<button class="btn navy block" style="margin-top:12px" onclick="pagarComissao('${p.id}')">Pagar ${BRL(aPagar)} para ${esc(p.nome.split(" ")[0])}</button>` : ""}
       </div>`;
     }).join("")}
-    <p class="small muted">Ao pagar, o valor sai do caixa do dia como despesa e a comissão fica marcada como paga. Fiado só gera comissão quando o cliente paga.</p>`;
+    <p class="small muted">Ao pagar, o valor sai do caixa do dia como despesa e a comissão fica marcada como paga. Fiado só gera comissão quando o cliente paga. Comissão é automática: para corrigir um valor, exclua o agendamento na Agenda (estorna caixa e comissão) e conclua de novo com o valor certo — antes de pagar a comissão.</p>`;
 }
 window.pagarComissao = profId => {
   const ini = inicioPeriodo(), p = profDe(profId);
   const dele = db.caixa.filter(e => e.profissionalId === profId && e.recebido && !e.comissaoPaga && e.data >= ini);
   const total = dele.reduce((s, e) => s + e.comissaoValor, 0);
   if (total <= 0) return;
+  if (!confirm(`Pagar ${BRL(total)} de comissão para ${p.nome}?\n\nSai do caixa de hoje como despesa e as ${dele.length} comissão(ões) do período ficam marcadas como pagas. Depois de pago, esses atendimentos não podem mais ser excluídos/estornados.`)) return;
   dele.forEach(e => e.comissaoPaga = true);
-  db.caixa.push({ id: uid(), data: hojeISO(), tipo: "saida", descricao: "Comissão — " + p.nome, valor: +total.toFixed(2), forma: "Pix", agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true });
+  db.caixa.push({ id: uid(), data: hojeISO(), tipo: "saida", descricao: "Comissão — " + p.nome, valor: +total.toFixed(2), forma: "Pix", agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true, origem: "comissao" });
   salvar(); render(); toast(`✓ ${BRL(total)} de comissão pago para ${p.nome.split(" ")[0]} — saiu do caixa de hoje`);
 };
 
@@ -557,10 +686,13 @@ function telaAjustes() {
     <div class="section-title">Serviços e preços</div>
     <div class="card">
       ${db.servicos.map(s => `<div class="list-item">
-        <div class="grow"><div class="bold">${esc(s.nome)}</div>
-        <div class="small muted">${s.duracao} min</div></div>
+        <div class="grow"><div class="bold">${esc(s.nome)}${s.ativo ? "" : ' <span class="badge b-cancelado">inativo</span>'}</div>
+        <div class="small muted">${s.duracao} min${s.ativo ? "" : " • não aparece para agendar"}</div></div>
         <b class="money">${BRL(s.preco)}</b>
-        <button class="btn ghost" onclick="editarServico('${s.id}')">Editar</button></div>`).join("")}
+        <div class="item-actions">
+          <button class="btn small" onclick="editarServico('${s.id}')">✎ Editar</button>
+          <button class="btn small danger-soft" onclick="excluirServico('${s.id}')">Excluir</button>
+        </div></div>`).join("")}
       <button class="btn block" style="margin-top:12px" onclick="editarServico('')">+ Novo serviço</button>
     </div>
 
@@ -568,9 +700,12 @@ function telaAjustes() {
     <div class="card">
       ${db.profissionais.map(p => `<div class="list-item">
         <span class="dot" style="background:${p.cor};width:14px;height:14px"></span>
-        <div class="grow"><div class="bold">${esc(p.nome)}</div>
-        <div class="small muted">${esc(p.funcao)} • comissão de ${p.comissao}%</div></div>
-        <button class="btn ghost" onclick="editarProfissional('${p.id}')">Editar</button></div>`).join("")}
+        <div class="grow"><div class="bold">${esc(p.nome)}${p.ativo ? "" : ' <span class="badge b-cancelado">inativo</span>'}</div>
+        <div class="small muted">${esc(p.funcao)} • comissão de ${p.comissao}%${p.ativo ? "" : " • não aparece para agendar"}</div></div>
+        <div class="item-actions">
+          <button class="btn small" onclick="editarProfissional('${p.id}')">✎ Editar</button>
+          <button class="btn small danger-soft" onclick="excluirProfissional('${p.id}')">Excluir</button>
+        </div></div>`).join("")}
       <button class="btn block" style="margin-top:12px" onclick="editarProfissional('')">+ Novo profissional</button>
     </div>
 
@@ -596,7 +731,7 @@ window.restaurarExemplo = () => {
   db = seed(); salvar(); tela = "agenda"; dataAgenda = hojeISO(); render(); toast("Dados de exemplo restaurados");
 };
 window.editarServico = id => {
-  const s = db.servicos.find(x => x.id === id) || { nome: "", preco: "", duracao: 45 };
+  const s = db.servicos.find(x => x.id === id) || { nome: "", preco: "", duracao: 45, ativo: true };
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
     <h2>${id ? "Editar serviço" : "Novo serviço"}</h2><p class="sub">Preço e duração entram na agenda e no caixa.</p>
     <div class="field"><label>Nome</label><input id="es-nome" value="${esc(s.nome)}" placeholder="Ex.: Corte + barba"></div>
@@ -604,22 +739,33 @@ window.editarServico = id => {
       <div class="field"><label>Preço (R$)</label><input id="es-preco" type="number" inputmode="decimal" step="0.01" min="0" value="${s.preco}"></div>
       <div class="field"><label>Duração (min)</label><input id="es-dur" type="number" inputmode="numeric" step="5" min="5" value="${s.duracao}"></div>
     </div>
+    <label class="check-row"><input type="checkbox" id="es-ativo" ${s.ativo ? "checked" : ""}> Ativo — aparece na agenda e no link do cliente</label>
     <button class="btn primary block" onclick="salvarServico('${id}')">Salvar serviço</button>
     ${id ? `<button class="btn danger block" style="margin-top:10px" onclick="excluirServico('${id}')">Excluir serviço</button>` : ""}`);
 };
 window.salvarServico = id => {
   const nome = $("#es-nome").value.trim(), preco = parseFloat($("#es-preco").value) || 0, duracao = parseInt($("#es-dur").value) || 30;
   if (!nome || preco <= 0) return toast("Preencha nome e preço");
-  if (id) Object.assign(db.servicos.find(x => x.id === id), { nome, preco, duracao });
-  else db.servicos.push({ id: uid(), nome, preco, duracao, ativo: true });
+  const ativo = $("#es-ativo").checked;
+  if (id) Object.assign(db.servicos.find(x => x.id === id), { nome, preco, duracao, ativo });
+  else db.servicos.push({ id: uid(), nome, preco, duracao, ativo });
   salvar(); fecharModal(); render(); toast("✓ Serviço salvo");
 };
 window.excluirServico = id => {
-  db.servicos = db.servicos.filter(s => s.id !== id);
+  const s = db.servicos.find(x => x.id === id); if (!s) return;
+  const usos = db.agendamentos.filter(a => a.servicoId === id && a.status !== "cancelado").length;
+  if (usos) {
+    if (s.ativo && confirm(`"${s.nome}" já foi usado em ${usos} agendamento(s): excluir apagaria nome e preço do histórico.\n\nQuer DESATIVAR em vez disso? Ele some da agenda e do link do cliente, e o histórico fica intacto.`)) {
+      s.ativo = false; salvar(); fecharModal(); render(); toast(`"${s.nome}" desativado — não aparece mais para agendar`);
+    } else if (!s.ativo) alert(`"${s.nome}" já está desativado e tem ${usos} agendamento(s) no histórico, então fica guardado para o histórico não quebrar.`);
+    return;
+  }
+  if (!confirm(`Excluir o serviço "${s.nome}" (${BRL(s.preco)})? Ele nunca foi agendado, então nada mais muda.`)) return;
+  db.servicos = db.servicos.filter(x => x.id !== id);
   salvar(); fecharModal(); render(); toast("Serviço excluído");
 };
 window.editarProfissional = id => {
-  const p = db.profissionais.find(x => x.id === id) || { nome: "", funcao: "", comissao: 40 };
+  const p = db.profissionais.find(x => x.id === id) || { nome: "", funcao: "", comissao: 40, ativo: true };
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
     <h2>${id ? "Editar profissional" : "Novo profissional"}</h2>
     <p class="sub">A comissão é calculada sozinha a cada atendimento.</p>
@@ -628,21 +774,34 @@ window.editarProfissional = id => {
       <div class="field"><label>Função</label><input id="ep-funcao" value="${esc(p.funcao)}" placeholder="Ex.: Barbeiro"></div>
       <div class="field"><label>Comissão (%)</label><input id="ep-com" type="number" inputmode="numeric" min="0" max="100" value="${p.comissao}"></div>
     </div>
+    <label class="check-row"><input type="checkbox" id="ep-ativo" ${p.ativo ? "checked" : ""}> Ativo — aparece na agenda e no link do cliente</label>
     <button class="btn primary block" onclick="salvarProfissional('${id}')">Salvar profissional</button>
     ${id ? `<button class="btn danger block" style="margin-top:10px" onclick="excluirProfissional('${id}')">Excluir profissional</button>` : ""}`);
 };
 window.salvarProfissional = id => {
   const nome = $("#ep-nome").value.trim(), funcao = $("#ep-funcao").value.trim(), comissao = Math.min(100, Math.max(0, parseFloat($("#ep-com").value) || 0));
   if (!nome) return toast("Digite o nome");
-  if (id) Object.assign(db.profissionais.find(x => x.id === id), { nome, funcao, comissao });
+  const ativo = $("#ep-ativo").checked;
+  if (id) Object.assign(db.profissionais.find(x => x.id === id), { nome, funcao, comissao, ativo });
   else {
     const cores = ["#7c3aed", "#2563eb", "#db2777", "#059669", "#d97706", "#0891b2"];
-    db.profissionais.push({ id: uid(), nome, funcao, comissao, cor: cores[db.profissionais.length % cores.length], ativo: true });
+    db.profissionais.push({ id: uid(), nome, funcao, comissao, cor: cores[db.profissionais.length % cores.length], ativo });
   }
   salvar(); fecharModal(); render(); toast("✓ Profissional salvo");
 };
 window.excluirProfissional = id => {
-  db.profissionais = db.profissionais.filter(p => p.id !== id);
+  const p = db.profissionais.find(x => x.id === id); if (!p) return;
+  const usos = db.agendamentos.filter(a => a.profissionalId === id && a.status !== "cancelado").length;
+  const aPagar = db.caixa.filter(e => e.profissionalId === id && e.recebido && !e.comissaoPaga)
+    .reduce((t, e) => t + e.comissaoValor, 0);
+  if (usos || aPagar > 0) {
+    if (p.ativo && confirm(`${p.nome} tem ${usos} agendamento(s) no histórico${aPagar > 0 ? ` e ${BRL(aPagar)} de comissão a pagar` : ""}: excluir quebraria histórico e comissão.\n\nQuer DESATIVAR em vez disso? Sai da agenda e do link do cliente; histórico e comissão a pagar continuam em Comissões.`)) {
+      p.ativo = false; salvar(); fecharModal(); render(); toast(`${p.nome} desativado(a) — comissão a pagar continua em Comissões`);
+    } else if (!p.ativo) alert(`${p.nome} já está desativado(a) e tem histórico/comissão, então o cadastro fica guardado para não quebrar a conta.`);
+    return;
+  }
+  if (!confirm(`Excluir o profissional ${p.nome}? Ele não tem agendamentos nem comissão, então nada mais muda.`)) return;
+  db.profissionais = db.profissionais.filter(x => x.id !== id);
   salvar(); fecharModal(); render(); toast("Profissional excluído");
 };
 

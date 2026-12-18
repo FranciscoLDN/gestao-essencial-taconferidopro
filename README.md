@@ -36,6 +36,19 @@ prestador de serviço). Preço de lançamento: **R$ 79/mês**.
   profissional automaticamente (valor pode ser ajustado na hora, ex.: desconto).
 - Formas de pagamento: Pix, Cartão, Dinheiro e **Fiado**. Fiado fica em
   Caixa › A receber; a comissão só conta quando o cliente paga.
+- **Editar e excluir em toda lista** (regra de 2026-12-18): agendamento aberto,
+  lançamento manual do caixa, cliente, serviço e profissional têm **Editar** e
+  **Excluir** no próprio cartão/linha, sempre com confirmação explicando o efeito.
+- **Registro automático não se edita direto**: lançamento de atendimento concluído
+  e despesa de comissão paga aparecem no caixa como "automático", com a origem e
+  botão para a tela certa (Ver agendamento / Ver comissões). Para corrigir valor:
+  excluir o agendamento concluído na Agenda **estorna caixa e comissão juntos** e
+  concluir de novo — mas só **antes** de pagar a comissão; depois de paga, a
+  exclusão é bloqueada com explicação (ajuste manual no caixa).
+- **Excluir com histórico é protegido**: cliente com agendamentos/fiado não exclui
+  (caminho: excluir os agendamentos antes); serviço/profissional já usado não
+  exclui, oferece **desativar** (some da agenda e do link, histórico e comissão a
+  pagar continuam). Excluir "faltou" retira a falta do cadastro; "Reabrir" também.
 - **Falta registrada** soma no cadastro do cliente; com 2+ faltas a agenda alerta.
 - Horário ocupado do profissional fica bloqueado no agendamento (balcão e link),
   respeitando a duração de cada serviço.

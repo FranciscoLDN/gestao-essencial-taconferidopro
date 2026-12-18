@@ -165,3 +165,19 @@ details.more summary::-webkit-details-marker{display:none}
   #toast-root{bottom:40px}
   .slots{grid-template-columns:repeat(6,1fr)}
 }
+
+/* ---------- editar/excluir no cartão e na linha ---------- */
+.btn.small{padding:9px 13px;min-height:42px;font-size:14px;border-radius:11px}
+.btn.danger-soft{background:var(--red-bg);color:var(--red)}
+.appt .actions.secondary{margin-top:8px}
+.appt .actions.secondary .btn{flex:0 1 auto;min-width:0;background:#eef2f8;color:var(--navy)}
+.appt .actions.secondary .btn.danger-soft{background:var(--red-bg);color:var(--red)}
+.list-item{flex-wrap:wrap}
+.item-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.b-auto{background:#ede9fe;color:#6d28d9}
+.check-row{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14.5px;margin:2px 0 14px;cursor:pointer}
+.check-row input{width:22px;height:22px;accent-color:var(--green-dark);flex:none}
+@media (max-width:560px){
+  .item-actions{width:100%;justify-content:flex-end;margin-left:0}
+  .summary .box b{font-size:16px}
+}
