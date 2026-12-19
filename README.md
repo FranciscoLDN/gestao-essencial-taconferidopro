@@ -99,3 +99,8 @@ caixa → comissões e o link do cliente.
   entram na versão em nuvem sobre a base do ContemplaPro.
 - Horários de funcionamento fixos (08:00–18:30, pausa 12:00–13:00) e sem
   estoque neste modelo; ajustáveis por cliente na adaptação.
+
+## Auditoria 2026-12-19 — banner de demonstração
+- Banner permanente conferido em todas as telas do dono (agenda, caixa, clientes, comissões, relatórios, ajustes): "Demonstração com dados de exemplo, só neste aparelho e sem login. No plano pago: login da equipe, dados na nuvem e backup automático." + botão **Assinar no WhatsApp** (wa.me/5511952316451).
+- O banner **não** aparece na tela de agendamento do cliente (`?agendar`).
+- Cache `gestao-essencial-v5-banner-demonstracao` para forçar a atualização no aparelho.

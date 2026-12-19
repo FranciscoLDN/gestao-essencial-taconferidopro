@@ -1,5 +1,5 @@
 /* Gestão Essencial — cache do modelo (funciona offline depois da 1ª abertura) */
-const CACHE = "gestao-essencial-v4";
+const CACHE = "gestao-essencial-v6-logo-padrao";
 const ARQUIVOS = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

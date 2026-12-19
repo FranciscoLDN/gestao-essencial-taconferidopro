@@ -145,7 +145,7 @@ function render() {
   $("#app").innerHTML = `
     <header class="topbar">
       <div class="logo">${CHECK}</div>
-      <div class="biz"><b>${esc(db.negocio.nome)}</b><span>Gestão Essencial</span></div>
+      <div class="biz"><b>${esc(db.negocio.nome)}</b><span>Gestão Essencial · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></span></div>
       <div class="spacer"></div>
       <button class="btn-link-agenda" onclick="abrirLinkAgendamento()">Link do cliente</button>
     </header>
@@ -1005,7 +1005,7 @@ function telaAjustes() {
         <input id="aj-nome" value="${esc(db.negocio.nome)}"></div>
       <button class="btn navy block" onclick="salvarNegocio()">Salvar nome</button>
       <details class="more"><summary>ver detalhes</summary>
-        <p class="small muted">Gestão Essencial • Tá ConferidoPro — Sistemas de Gestão.<br>
+        <p class="small muted">Gestão Essencial • Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> — Sistemas de Gestão.<br>
         Agenda, caixa do dia, clientes e comissões para pequenas empresas.</p>
         <button class="btn danger block" onclick="restaurarExemplo()">Restaurar dados de exemplo</button>
       </details>
@@ -1116,7 +1116,7 @@ function renderCliente() {
         <p class="small muted">O ${esc(db.negocio.nome)} vai confirmar pelo seu WhatsApp. Se precisar remarcar, é só chamar por lá.</p>
         <button class="btn block" onclick="cli.feito=null;cli.hora='';render()">Agendar outro horário</button>
       </div>
-      <div class="footer-brand">Agendamento por <b>Tá ConferidoPro</b> • Gestão Essencial</div></div>`;
+      <div class="footer-brand">Agendamento por <b>Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b> • Gestão Essencial</div></div>`;
     return;
   }
   const s = cli.servicoId ? servDe(cli.servicoId) : null;
@@ -1158,7 +1158,7 @@ function renderCliente() {
       <div class="field"><label>Seu WhatsApp</label><input id="cli-tel" inputmode="tel" placeholder="(11) 9...." autocomplete="tel"></div>
       <button class="btn primary block" onclick="confirmarAgendamentoCliente()">Confirmar agendamento</button>
     </div>` : ""}
-    <div class="footer-brand">Agendamento por <b>Tá ConferidoPro</b> • Gestão Essencial</div>
+    <div class="footer-brand">Agendamento por <b>Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b> • Gestão Essencial</div>
   </div>`;
   window.scrollTo(0, 0);
 }
