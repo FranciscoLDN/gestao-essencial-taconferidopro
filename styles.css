@@ -213,6 +213,6 @@ details.more summary::-webkit-details-marker{display:none}
 }
 
 /* Padrão logo Tá ConferidoPro: Pro + check verdes */
-.tcp-pro{color:#00a85c;display:inline !important}
-.tcp-check{color:#17c964;font-weight:900;margin-left:1px;display:inline !important}
+.tcp-pro{color:#00a85c !important;display:inline !important}
+.tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
 @media (max-width:430px){.topbar .biz span{font-size:10px}.btn-link-agenda{padding:9px 9px;font-size:12.5px}}

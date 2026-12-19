@@ -857,7 +857,7 @@ window.imprimirRelatorio = () => {
   const agora = new Date();
   $("#print-area").innerHTML = `
     <div class="print-head">
-      <div><h1>${esc(db.negocio.nome)}</h1><p>Relatório — Gestão Essencial • Tá ConferidoPro</p></div>
+      <div><h1>${esc(db.negocio.nome)}</h1><p>Relatório — Gestão Essencial • Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></p></div>
       <div class="print-periodo"><b>${esc(d.rotulo)}</b><span>Gerado em ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div>
     </div>
     <div class="print-summary">
@@ -897,7 +897,7 @@ window.imprimirRelatorio = () => {
       d.lancamentos.map(e => [fmtDataBR(e.data), e.tipo === "entrada" ? "Entrada" : "Saída",
         esc(e.descricao) + (!e.recebido ? " (fiado em aberto)" : ""), esc(e.forma),
         (e.tipo === "entrada" ? "+ " : "− ") + BRL(e.valor)]))}
-    <p class="print-foot">Relatório gerado no Gestão Essencial (demonstração com dados de exemplo, só neste aparelho) • Tá ConferidoPro — Sistemas de Gestão</p>`;
+    <p class="print-foot">Relatório gerado no Gestão Essencial (demonstração com dados de exemplo, só neste aparelho) • Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> — Sistemas de Gestão</p>`;
   window.print();
 };
 
