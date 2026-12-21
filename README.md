@@ -1,7 +1,8 @@
 # Gestão Essencial — Tá ConferidoPro
 
 Modelo base do sistema para pequenas empresas (salão, barbearia, loja de roupas,
-prestador de serviço). Preço de lançamento: **R$ 79/mês**.
+prestador de serviço). Preço de lançamento: **R$ 79/mês, sem IA** — quem quer
+inteligência artificial vai para o Gestão Pro, com Analisar IA PRO incluída.
 
 > **O que é este pacote:** modelo demonstrável e funcional, com dados de exemplo
 > de um salão, salvando no aparelho (localStorage) para testar e mostrar ao cliente.

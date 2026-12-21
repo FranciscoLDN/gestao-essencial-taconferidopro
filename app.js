@@ -149,7 +149,7 @@ function render() {
       <div class="spacer"></div>
       <button class="btn-link-agenda" onclick="abrirLinkAgendamento()">Link do cliente</button>
     </header>
-    <main><div class="demo-banner" role="note"><span><b>Demonstração</b> com dados de exemplo, só neste aparelho e sem login. No plano pago: login da equipe, dados na nuvem e backup automático.</span><a class="demo-banner-btn" href="https://wa.me/5511952316451?text=Ol%C3%A1%21%20Vi%20a%20demonstra%C3%A7%C3%A3o%20do%20Gest%C3%A3o%20Essencial%20e%20quero%20assinar%20o%20plano%20pago." target="_blank" rel="noopener">Assinar no WhatsApp</a><a class="demo-banner-btn" href="mailto:contato@taconferidopro.com.br">contato@taconferidopro.com.br</a></div>${telas[tela]()}</main>
+    <main><div class="demo-banner" role="note"><span><b>Demonstração</b> com dados de exemplo, só neste aparelho e sem login. No plano pago (R$ 79/mês, sem IA): login da equipe, dados na nuvem e backup automático. Quer inteligência artificial? É o Gestão Pro, com Analisar IA PRO incluída.</span><a class="demo-banner-btn" href="https://wa.me/5511952316451?text=Ol%C3%A1%21%20Vi%20a%20demonstra%C3%A7%C3%A3o%20do%20Gest%C3%A3o%20Essencial%20e%20quero%20assinar%20o%20plano%20pago." target="_blank" rel="noopener">Assinar no WhatsApp</a><a class="demo-banner-btn" href="mailto:contato@taconferidopro.com.br">contato@taconferidopro.com.br</a></div>${telas[tela]()}</main>
     ${tela === "agenda" ? `<button class="fab" onclick="novoAgendamento()">+ Agendar</button>` : ""}
     ${tela === "clientes" ? `<button class="fab" onclick="novoCliente()">+ Cliente</button>` : ""}
     <nav class="bottomnav">
