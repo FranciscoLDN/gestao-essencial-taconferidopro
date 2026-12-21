@@ -1,5 +1,6 @@
 /* Assistente IA de exemplo (demonstração) — padrão Tá ConferidoPro: navy + verde do Pro/check.
-   Demonstração somente com informações do modelo: respostas de exemplo e lembrete simulado neste aparelho. */
+   Demonstração somente com informações do modelo: respostas de exemplo, lembrete simulado neste
+   aparelho e "Executar (modelo)" que move a pendência do modelo e copia o texto final. */
 .tcp-ia-botao{position:fixed;right:1rem;bottom:1rem;z-index:9990;display:inline-flex;align-items:center;gap:.45rem;border:1px solid rgba(28,199,92,.65);border-radius:999px;padding:.85rem 1.25rem;cursor:pointer;background:linear-gradient(135deg,#16345f 0%,#0b1f3a 62%,#071528 100%);color:#fff;font:inherit;font-weight:800;letter-spacing:.02em;box-shadow:0 12px 30px rgba(7,21,40,.42),0 0 0 4px rgba(28,199,92,.14);transition:transform .16s ease,box-shadow .16s ease}
 .tcp-ia-botao:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(7,21,40,.46),0 0 0 5px rgba(28,199,92,.2)}
 .tcp-ia-botao .tcp-ia-spark{color:#1cc75c;font-size:1.05rem;line-height:1}
@@ -57,10 +58,39 @@
 .tcp-ia-card.destaque h4{color:#1cc75c}
 .tcp-ia-card p{margin:.4rem 0 0;line-height:1.5}
 .tcp-ia-card ul{margin:.4rem 0 0;padding-left:1.1rem;display:grid;gap:.35rem;line-height:1.45}
+.tcp-ia-card ul.tcp-ia-acoes{padding-left:0;list-style:none;gap:.6rem}
+.tcp-ia-acoes li{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem}
+.tcp-ia-acao-texto{flex:1 1 180px;min-width:0}
+.tcp-ia-executar{flex:none;border:1.5px solid #1cc75c;border-radius:999px;background:#eafaf1;color:#0c6b34;font:inherit;font-size:.9rem;font-weight:800;padding:.55rem .95rem;min-height:44px;cursor:pointer}
+.tcp-ia-executar:hover:not(:disabled){background:#d8f5e4}
+.tcp-ia-executar.feito{background:#1cc75c;border-color:#1cc75c;color:#062b16;cursor:default}
+.tcp-ia-acao-feito{flex:1 1 100%;color:#14532d;font-size:.88rem;font-weight:700;line-height:1.45}
+.tcp-ia-acoes-nota{margin:.65rem 0 0;color:#5b6b80;font-size:.85rem;line-height:1.45}
 .tcp-ia-cobranca{margin-bottom:.8rem}
 .tcp-ia-copiar{border:1.5px solid #1cc75c;border-radius:999px;background:#eafaf1;color:#0c6b34;font:inherit;font-weight:800;padding:.6rem 1.05rem;min-height:44px;cursor:pointer;margin-top:.55rem}
 .tcp-ia-copiar:hover{background:#d8f5e4}
-.tcp-ia-botao:focus-visible,.tcp-ia-foco:focus-visible,.tcp-ia-analisar:focus-visible,.tcp-ia-fechar:focus-visible,.tcp-ia-copiar:focus-visible,.tcp-ia-criar:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
+.tcp-ia-botao:focus-visible,.tcp-ia-foco:focus-visible,.tcp-ia-analisar:focus-visible,.tcp-ia-fechar:focus-visible,.tcp-ia-copiar:focus-visible,.tcp-ia-criar:focus-visible,.tcp-ia-executar:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
 @media(max-width:480px){.tcp-ia-painel{padding-left:.95rem;padding-right:.95rem}.tcp-ia-cabecalho{margin-left:-.95rem;margin-right:-.95rem;padding-left:.95rem;padding-right:.95rem}.tcp-ia-foco{flex:1 1 calc(50% - .55rem);padding-left:.55rem;padding-right:.55rem}}
 @media print{.tcp-ia-botao,.tcp-ia-fundo{display:none!important}}
 .tcp-ia-spark{display:inline-flex;color:#1cc75c}.tcp-ia-spark-svg{width:20px;height:20px;display:block}.tcp-ia-icone .tcp-ia-spark-svg{width:26px;height:26px}.tcp-ia-painel:focus{outline:0}
+/* Pendências do modelo: etapa de exemplo que o Executar move neste aparelho. */
+.tcp-ia-card.pendencia{border-left-color:#3a6fd8}
+.tcp-ia-card ul.tcp-ia-pendencias{padding-left:0;list-style:none;gap:.55rem}
+.tcp-ia-pendencias li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;background:#f6f9ff;border:1px solid #dde7f4;border-radius:12px;padding:.6rem .75rem}
+.tcp-ia-pendencias li.feito{background:#eafaf1;border-color:#a9e8c3}
+.tcp-ia-pend-tipo{flex:none;background:#0b1f3a;color:#fff;border-radius:999px;padding:.18rem .55rem;font-size:.72rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.tcp-ia-pend-nome{flex:1 1 170px;min-width:0;font-weight:700;color:var(--ia-navy)}
+.tcp-ia-pend-etapa{flex:1 1 100%;display:inline-flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.tcp-ia-etapa{max-width:100%;box-sizing:border-box;border:1.5px solid #cfdbee;background:#fff;color:#5b6b80;border-radius:999px;padding:.22rem .6rem;font-size:.82rem;font-weight:800}
+.tcp-ia-etapa.para{border-color:#1cc75c;background:#1cc75c;color:#062b16}
+.tcp-ia-alerta-tratado{color:#5b6b80}
+.tcp-ia-alerta-selo{display:inline-block;background:#eafaf1;border:1px solid #a9e8c3;color:#14532d;border-radius:999px;padding:.1rem .55rem;font-size:.78rem;font-weight:800;white-space:nowrap}
+.tcp-ia-texto-final{flex:1 1 100%;margin-top:.35rem}
+.tcp-ia-texto-botoes{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.55rem}
+.tcp-ia-texto-botoes .tcp-ia-copiar{margin-top:0}
+.tcp-ia-whatsapp{display:inline-flex;align-items:center;border:1.5px solid #128c4a;border-radius:999px;background:#128c4a;color:#fff;font:inherit;font-weight:800;padding:.6rem 1.05rem;min-height:44px;box-sizing:border-box;text-decoration:none;cursor:pointer}
+.tcp-ia-whatsapp:hover{background:#0e743c}
+.tcp-ia-texto-nota{margin:.5rem 0 0;color:#5b6b80;font-size:.85rem;line-height:1.45}
+.tcp-ia-restaurar{margin-top:.65rem;border:1.5px solid #cfdbee;border-radius:999px;background:#fff;color:var(--ia-navy);font:inherit;font-size:.88rem;font-weight:800;padding:.5rem .9rem;min-height:44px;cursor:pointer}
+.tcp-ia-restaurar:hover{border-color:#1cc75c}
+.tcp-ia-whatsapp:focus-visible,.tcp-ia-restaurar:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
