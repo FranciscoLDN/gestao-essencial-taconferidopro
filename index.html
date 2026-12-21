@@ -10,6 +10,7 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="assistente-ia-demo.css">
 </head>
 <body>
 <div id="app"></div>
@@ -17,5 +18,75 @@
 <div id="toast-root" aria-live="polite"></div>
 <div id="print-area" aria-hidden="true"></div>
 <script src="app.js"></script>
+<script>window.TCP_IA_DEMO = {
+ "slug": "gestao-essencial",
+ "intro": "Ajuda no sistema todo: agenda, caixa do dia, clientes, fiado e comissões. É apoio à decisão — confira antes de cobrar ou enviar qualquer mensagem.",
+ "exemploLembrete": "me lembra amanhã às 9h de ligar para Maria",
+ "exemploPergunta": "quem devo cobrar primeiro?",
+ "focos": [
+  {
+   "id": "resumo",
+   "label": "Resumo do dia",
+   "resumo": "Retrato de exemplo: agenda cheia de manhã, caixa do dia positivo e 2 clientes com fiado vencido pedindo atenção.",
+   "alertas": [
+    "2 clientes com fiado vencido somando R$ 340,00 (exemplo).",
+    "1 horário de amanhã ainda sem confirmação do cliente."
+   ],
+   "acoes": [
+    "Confirmar os horários de amanhã pelo WhatsApp, um a um.",
+    "Cobrar o fiado mais antigo primeiro."
+   ],
+   "lembretes": [
+    "Repor o produto que está acabando antes do fim de semana."
+   ]
+  },
+  {
+   "id": "agenda",
+   "label": "Agenda e clientes",
+   "resumo": "Exemplo: os horários da manhã estão ocupados e há um buraco no meio da tarde que dá para oferecer a quem está esperando.",
+   "alertas": [
+    "1 cliente faltou 2 vezes — vale pedir confirmação mais cedo."
+   ],
+   "acoes": [
+    "Oferecer o horário livre da tarde para a lista de espera.",
+    "Anotar a preferência de horário de cada cliente."
+   ],
+   "lembretes": [
+    "Ligar para quem não volta há mais de 30 dias."
+   ]
+  },
+  {
+   "id": "caixa",
+   "label": "Caixa e fiado",
+   "resumo": "Exemplo: entradas do dia acima das saídas, mas o fiado em aberto cresceu na semana.",
+   "alertas": [
+    "Fiado em aberto subiu — 3 vendas novas sem pagamento."
+   ],
+   "acoes": [
+    "Definir um limite de fiado por cliente.",
+    "Fechar o caixa conferindo Pix e cartão do dia."
+   ],
+   "lembretes": [
+    "Separar o valor das comissões da semana."
+   ]
+  },
+  {
+   "id": "cobranca",
+   "label": "Cobrança sugerida",
+   "resumo": "Exemplo: comece pelo fiado mais antigo e de maior valor; mensagem curta e educada costuma resolver.",
+   "alertas": [
+    "1 fiado vencido há mais de 15 dias."
+   ],
+   "acoes": [
+    "Enviar a mensagem abaixo, conferir e mandar um a um."
+   ],
+   "lembretes": [
+    "Se não responder em 2 dias, ligar."
+   ],
+   "cobranca": "Olá, Maria! Tudo bem? Passando para lembrar do valor de R$ 180,00 que ficou em aberto aqui. Consegue acertar hoje no Pix? Qualquer dúvida me chama. Obrigado!"
+  }
+ ]
+};</script>
+<script src="assistente-ia-demo.js"></script>
 </body>
 </html>
