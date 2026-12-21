@@ -1,5 +1,5 @@
 /* Gestão Essencial — cache do modelo (funciona offline depois da 1ª abertura) */
-const CACHE = "gestao-essencial-v10-assistente-ia-modelo";
+const CACHE = "gestao-essencial-v11-ia-rolagem";
 const ARQUIVOS = ["./", "index.html", "assistente-ia-demo.css", "assistente-ia-demo.js", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

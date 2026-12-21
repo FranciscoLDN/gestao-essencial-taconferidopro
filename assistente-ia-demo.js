@@ -233,6 +233,8 @@
       pintarAgentes("Lembrete criado para " + fmtData(item.quando) +
         " (simulado, salvo só neste aparelho).");
       pintarBotao();
+      var aviso = fundo.querySelector("#tcp-ia-aviso");
+      if (aviso) aviso.scrollIntoView({ behavior: "smooth", block: "center" });
     });
     pintarAgentes("");
 
@@ -261,7 +263,7 @@
           });
         else { document.execCommand("copy"); pronto(); }
       });
-      alvo.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      alvo.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     var painel = fundo.querySelector(".tcp-ia-painel"); painel.setAttribute("tabindex", "-1"); painel.focus({ preventScroll: true });
   }
