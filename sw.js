@@ -1,5 +1,5 @@
 /* Gestão Essencial — cache do modelo (funciona offline depois da 1ª abertura) */
-const CACHE = "gestao-essencial-v15-ia-pergunta-navega-telas";
+const CACHE = "gestao-essencial-v16-analisar-ia-pro";
 const ARQUIVOS = ["./", "index.html", "assistente-ia-demo.css", "assistente-ia-demo.js", "styles.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

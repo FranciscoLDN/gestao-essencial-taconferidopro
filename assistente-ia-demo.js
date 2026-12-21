@@ -1,5 +1,8 @@
-/* Assistente IA de exemplo para demonstração — Tá ConferidoPro.
-   Modelo visual e de uso do Assistente IA na demonstração, somente com informações do modelo:
+/* Analisar IA de exemplo para demonstração — Tá ConferidoPro.
+   Modelo visual e de uso do Analisar IA na demonstração, somente com informações do modelo:
+   Analisar IA (incluído no plano): comandos simples, navegação até as telas,
+   lembrete simples e pop-up de pendências. Analisar IA PRO (adicional no plano
+   pago): análises e perguntas complexas e executar ações.
    respostas de exemplo por foco e lembrete simulado salvo só neste aparelho.
    No primeiro acesso do dia, se houver lembrete vencido/de hoje ou alerta do
    modelo ainda não tratado, abre um pop-up de lembrete (uma vez por dia, por
@@ -10,8 +13,8 @@
    de exemplo — nunca envia nada sozinho nem altera dados reais.
    A pergunta opcional também navega: comandos simples ("abrir cadastro de
    cliente", "contas a pagar", "caixa", "nova venda"...) geram o cartão
-   "Ir para a tela (modelo)"; o botão Ir fecha o Assistente e abre a tela ou
-   o formulário de exemplo desta demonstração. A IA só navega — não cria,
+   "Ir para a tela (modelo)"; o botão Ir fecha o Analisar IA e abre a tela ou
+   o formulário de exemplo desta demonstração. O Analisar IA só navega — não cria,
    salva, cobra nem envia nada; quem preenche e salva é a pessoa, neste
    aparelho. Pergunta sem tela reconhecida mostra atalhos do modelo.
    A configuração de cada produto vem de window.TCP_IA_DEMO (index.html). */
@@ -192,7 +195,7 @@
     return antigo ? { feitoEm: antigo.quando, migrado: true } : null;
   }
   function descricaoFeito(efeito, copiou, tentouCopiar) {
-    var texto = "✓ Feito no modelo — pendência movida: " + efeito.de + " → " + efeito.para +
+    var texto = "✓ Feito no modelo pelo Analisar IA PRO — pendência movida: " + efeito.de + " → " + efeito.para +
       " (salvo só neste aparelho; nada foi enviado nem alterado em dados reais).";
     if (copiou) texto += " Texto final copiado, com aviso de exemplo, para você conferir.";
     else if (tentouCopiar) texto += " Não consegui copiar o texto final — use o botão \"Copiar texto\" abaixo.";
@@ -223,9 +226,10 @@
   botao.type = "button";
   botao.className = "tcp-ia-botao";
   botao.setAttribute("aria-haspopup", "dialog");
+  botao.setAttribute("aria-label", "Abrir Analisar IA (demonstração)");
   function pintarBotao() {
     var n = alertasAgora();
-    botao.innerHTML = '<span class="tcp-ia-spark"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> IA' +
+    botao.innerHTML = '<span class="tcp-ia-spark"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA' +
       (n ? ' <span class="tcp-ia-badge" aria-label="' + n + ' alerta(s)">' + n + "</span>" : "");
   }
   pintarBotao();
@@ -273,9 +277,9 @@
       var feito = !!estadoDaAcao(foco, texto);
       var botao = feito
         ? '<button type="button" class="tcp-ia-executar feito" data-executar-acao="' + indice +
-          '" disabled aria-label="Ação já executada no modelo">✓ Feito</button>'
+          '" disabled aria-label="Ação já executada no modelo pelo Analisar IA PRO">✓ Feito</button>'
         : '<button type="button" class="tcp-ia-executar" data-executar-acao="' + indice +
-          '" aria-label="Executar no modelo: ' + esc(texto) + '">Executar (modelo)</button>';
+          '" aria-label="Executar no modelo pelo Analisar IA PRO: ' + esc(texto) + '">Executar (modelo)</button>';
       var descricao = feito
         ? '<span class="tcp-ia-acao-feito">' + esc(descricaoFeito(efeito, false, false)) + "</span>"
         : '<span class="tcp-ia-acao-feito" hidden></span>';
@@ -285,7 +289,9 @@
     return '<ul class="tcp-ia-acoes">' + itens + "</ul>" +
       '<p class="tcp-ia-acoes-nota">Na demonstração, executar move só a pendência do modelo ' +
       "neste aparelho (conclui o alerta/tarefa ou muda a etapa do exemplo)" +
-      " e copia o texto final, quando houver. Nada é enviado nem alterado em dados reais.</p>";
+      " e copia o texto final, quando houver. Nada é enviado nem alterado em dados reais. " +
+      "No plano pago, executar ações é do Analisar IA PRO (adicional Analisar IA PRO), " +
+      "sempre com a sua confirmação.</p>";
   }
   function pendenciasHtml(foco) {
     var algumFeito = false;
@@ -328,7 +334,7 @@
   /* ---------- Navegação por pergunta (modelo) ----------
      Cada destino usa a navegação/formulário reais da própria demonstração
      (funções globais da tela), então o botão Ir cai exatamente onde a pessoa
-     cairia tocando no menu. Nada é criado ou salvo pela IA: ela só abre a
+     cairia tocando no menu. Nada é criado ou salvo pelo Analisar IA: ele só abre a
      tela/formulário de exemplo; preencher e salvar é com a pessoa. */
   function chamar(nome) {
     var fn = window[nome];
@@ -528,9 +534,9 @@
   function notaNavegacao(dest) {
     return (dest && dest.nota ? dest.nota + " " : "") +
       "Na demonstração, o botão Ir só abre a tela/formulário de exemplo neste " +
-      "aparelho — a IA não cria, salva, cobra nem envia nada. Se preencher um " +
-      "formulário, quem salva é você, só neste aparelho. No plano pago, com o " +
-      "adicional de IA ativado, o mesmo pedido abre a tela real da empresa.";
+      "aparelho — o Analisar IA não cria, salva, cobra nem envia nada. Se preencher um " +
+      "formulário, quem salva é você, só neste aparelho. No plano pago, o Analisar IA, " +
+      "incluído no plano, abre a tela real da empresa com o mesmo pedido.";
   }
   function navegacaoHtml(pergunta) {
     if (!pergunta || !String(pergunta).trim()) return "";
@@ -538,7 +544,7 @@
     if (dest) {
       return cartao("navegacao", "Ir para a tela (modelo)",
         "<p>Entendi o pedido: <strong>" + esc(dest.rotulo) + "</strong>. " +
-        "Toque em Ir que eu fecho o Assistente e abro essa tela da demonstração.</p>" +
+        "Toque em Ir que eu fecho o Analisar IA e abro essa tela da demonstração.</p>" +
         '<button type="button" class="tcp-ia-ir" data-ir-tela="' + esc(dest.id) +
         '" aria-label="Ir para ' + esc(dest.rotulo) + ' (modelo)">Ir para ' +
         esc(dest.rotulo) + " (modelo)</button>" +
@@ -547,8 +553,8 @@
     var atalhos = (ATALHOS[cfg.slug] || []).map(destinoPorId).filter(Boolean);
     if (!atalhos.length) return "";
     return cartao("navegacao", "Ir para uma tela (modelo)",
-      "<p>Não reconheci uma tela em “" + esc(pergunta) + "”. Na demonstração eu " +
-      "navego por comando simples — toque num atalho ou tente “" +
+      "<p>Não reconheci uma tela em “" + esc(pergunta) + "”. Na demonstração, o " +
+      "Analisar IA navega por comando simples — toque num atalho ou tente “" +
       esc(EXEMPLOS_NAV[cfg.slug] || "abrir caixa") + "”.</p>" +
       '<div class="tcp-ia-atalhos">' + atalhos.map(function (d) {
         return '<button type="button" class="tcp-ia-atalho" data-ir-tela="' + esc(d.id) +
@@ -559,8 +565,10 @@
 
   function resultadoHtml(foco, pergunta) {
     var html = '<div class="tcp-ia-exemplo"><strong>Demonstração</strong> — somente com informações do modelo. ' +
-      "No plano pago, com o adicional de IA ativado, a resposta é gerada " +
-      "pela inteligência artificial a partir dos dados reais da empresa.</div>";
+      "No plano pago, o Analisar IA PRO (adicional Analisar IA PRO) responde às " +
+      "análises e perguntas complexas com os dados reais da empresa. Comandos " +
+      "simples, navegação até as telas, lembrete simples e o aviso de pendências " +
+      "são do Analisar IA, incluído no plano.</div>";
     html += '<div class="tcp-ia-cards">';
     html += navegacaoHtml(pergunta);
     html += cartao("destaque", "Resumo", "<p>" + esc(foco.resumo) + "</p>");
@@ -597,15 +605,19 @@
     fundo = document.createElement("div");
     fundo.className = "tcp-ia-fundo";
     fundo.innerHTML =
-      '<div class="tcp-ia-painel" role="dialog" aria-modal="true" aria-label="Assistente IA (demonstração)">' +
+      '<div class="tcp-ia-painel" role="dialog" aria-modal="true" aria-label="Analisar IA (demonstração)">' +
       '<div class="tcp-ia-cabecalho"><div class="tcp-ia-marca">' +
       '<span class="tcp-ia-icone"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span>' +
-      "<div><h3>Assistente IA</h3>" +
+      "<div><h3>Analisar IA</h3>" +
       '<span class="tcp-ia-assinatura">Tá Conferido<span class="tcp-ia-pro">Pro</span>' +
       '<span class="tcp-ia-check" aria-hidden="true">✓</span></span></div></div>' +
       '<button type="button" class="tcp-ia-fechar" id="tcp-ia-fechar">Fechar</button></div>' +
       '<span class="tcp-ia-selo">Demonstração — somente com informações do modelo</span>' +
       '<p class="tcp-ia-intro">' + esc(cfg.intro) + "</p>" +
+      '<p class="tcp-ia-planos"><strong>Analisar IA</strong>, incluído no plano: comandos ' +
+      "simples, navegação até as telas, lembrete simples e aviso de pendências. " +
+      "<strong>Analisar IA PRO</strong>, adicional no plano pago: análises e perguntas " +
+      "complexas e executar ações.</p>" +
       '<section class="tcp-ia-agentes" aria-label="Agentes de acompanhamento">' +
       '<div class="tcp-ia-agentes-titulo"><strong>Agentes de acompanhamento</strong>' +
       '<span id="tcp-ia-alertas"></span></div>' +
@@ -613,7 +625,7 @@
       '<input type="text" id="tcp-ia-pedido" placeholder="Ex.: ' + esc(cfg.exemploLembrete) + '">' +
       '<button type="button" class="tcp-ia-criar" id="tcp-ia-criar" disabled>Criar lembrete (simulado)</button>' +
       '<div id="tcp-ia-aviso"></div><div id="tcp-ia-lembretes"></div></section>' +
-      '<div class="tcp-ia-focos" role="group" aria-label="Foco da análise">' +
+      '<div class="tcp-ia-focos" role="group" aria-label="Foco da análise do Analisar IA PRO">' +
       cfg.focos.map(function (f) {
         return '<button type="button" class="tcp-ia-foco' + (f.id === focoAtual ? " ativo" : "") +
           '" data-foco="' + esc(f.id) + '" aria-pressed="' + (f.id === focoAtual) + '">' +
@@ -621,11 +633,11 @@
       }).join("") + "</div>" +
       '<div class="tcp-ia-pergunta"><label class="tcp-ia-label" for="tcp-ia-pergunta">Pergunta (opcional)</label>' +
       '<input type="text" id="tcp-ia-pergunta" placeholder="Ex.: ' + esc(cfg.exemploPergunta) + '">' +
-      '<p class="tcp-ia-pergunta-dica">Também navega nas telas do modelo: peça “' +
+      '<p class="tcp-ia-pergunta-dica">O Analisar IA também navega nas telas do modelo: peça “' +
       esc(EXEMPLOS_NAV[cfg.slug] || "abrir caixa") +
-      '”, toque em Analisar e depois no botão Ir.</p></div>' +
+      '”, toque em Analisar IA e depois no botão Ir.</p></div>' +
       '<button type="button" class="tcp-ia-analisar" id="tcp-ia-analisar">' +
-      '<span class="tcp-ia-spark"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar com IA</button>' +
+      '<span class="tcp-ia-spark"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA</button>' +
       '<div class="tcp-ia-resultado" id="tcp-ia-resultado" aria-live="polite"></div>' +
       "</div>";
     document.body.appendChild(fundo);
@@ -711,7 +723,7 @@
             botaoIr.textContent = "Não consegui abrir essa tela aqui — toque para tentar de novo";
             return;
           }
-          fechar(); /* fecha o Assistente e deixa a tela aberta */
+          fechar(); /* fecha o Analisar IA e deixa a tela aberta */
           var campo = document.querySelector(
             "#modal-root input, #sheet input, #overlay.open input, .sheet input");
           if (campo) setTimeout(function () { campo.focus({ preventScroll: true }); }, 80);
@@ -792,7 +804,7 @@
      de hoje e alertas do "Resumo do dia" do modelo ainda não tratados
      (executar a ação correspondente no modelo trata o alerta). Sem item,
      sem pop-up. Ao mostrar, grava a data local de hoje nesta demonstração:
-     fechar, clicar fora, Esc ou abrir o Assistente não repete no mesmo dia.
+     fechar, clicar fora, Esc ou abrir o Analisar IA não repete no mesmo dia.
      Nada é enviado e nenhum dado real é usado. */
   function dataLocalHoje() {
     var d = new Date();
@@ -830,7 +842,7 @@
     return itens;
   }
   function mostrarPopupPrimeiroAcesso() {
-    if (fundo) return; /* Assistente já aberto: não empilha pop-up */
+    if (fundo) return; /* Analisar IA já aberto: não empilha pop-up */
     var hoje = dataLocalHoje();
     try { if (localStorage.getItem(CHAVE_POPUP) === hoje) return; } catch (e) {}
     var itens = itensDoPopup();
@@ -845,14 +857,14 @@
       'aria-labelledby="tcp-ia-popup-titulo">' +
       '<div class="tcp-ia-popup-cabecalho"><div class="tcp-ia-marca">' +
       '<span class="tcp-ia-icone"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span>' +
-      "<div><h3>Assistente IA</h3>" +
+      "<div><h3>Analisar IA</h3>" +
       '<span class="tcp-ia-assinatura">Tá Conferido<span class="tcp-ia-pro">Pro</span>' +
       '<span class="tcp-ia-check" aria-hidden="true">✓</span></span></div></div>' +
       '<button type="button" class="tcp-ia-fechar" id="tcp-ia-popup-fechar" ' +
       'aria-label="Fechar lembrete">Fechar</button></div>' +
       '<div class="tcp-ia-popup-corpo">' +
       '<span class="tcp-ia-selo">Demonstração — somente com informações do modelo</span>' +
-      '<h4 id="tcp-ia-popup-titulo">Lembretes da IA para hoje</h4>' +
+      '<h4 id="tcp-ia-popup-titulo">Lembretes do Analisar IA para hoje</h4>' +
       '<p class="tcp-ia-popup-intro">' + itens.length +
       (itens.length === 1 ? " item pedindo" : " itens pedindo") +
       " atenção hoje:</p>" +
@@ -863,22 +875,22 @@
       (restantes
         ? '<p class="tcp-ia-popup-mais">+ ' + restantes +
           (restantes === 1 ? " outro item" : " outros itens") +
-          " no Assistente IA.</p>"
+          " no Analisar IA.</p>"
         : "") +
       '<p class="tcp-ia-popup-nota">Na demonstração, são informações do modelo ' +
-      "salvas só neste aparelho — nada é enviado. No plano pago, com o adicional " +
-      "de IA ativado, este aviso aparece no primeiro acesso do dia com os dados " +
-      "reais da empresa.</p>" +
+      "salvas só neste aparelho — nada é enviado. No plano pago, o Analisar IA, " +
+      "incluído no plano, mostra este aviso de pendências no primeiro acesso do " +
+      "dia com os dados reais da empresa.</p>" +
       '<div class="tcp-ia-popup-botoes">' +
       '<button type="button" class="tcp-ia-popup-abrir" id="tcp-ia-popup-abrir">' +
-      "Abrir Assistente IA</button>" +
+      "Abrir Analisar IA</button>" +
       '<button type="button" class="tcp-ia-popup-entendi" id="tcp-ia-popup-entendi">' +
       "Entendi</button></div></div></div>";
     document.body.appendChild(fundoPopup);
-    function fecharPopup(abrirAssistente) {
+    function fecharPopup(abrirAnalisarIA) {
       fundoPopup.remove();
       document.removeEventListener("keydown", teclaPopup);
-      if (abrirAssistente) abrir(); else botao.focus();
+      if (abrirAnalisarIA) abrir(); else botao.focus();
     }
     function teclaPopup(e) { if (e.key === "Escape") fecharPopup(false); }
     document.addEventListener("keydown", teclaPopup);
@@ -894,7 +906,7 @@
     fundoPopup.querySelector("#tcp-ia-popup-entendi").focus({ preventScroll: true });
   }
   /* Pequena espera para a demonstração pintar antes do aviso. O atalho de
-     foto (?ia-foto=1) abre o Assistente direto, sem pop-up nem marcar o dia. */
+     foto (?ia-foto=1) abre o Analisar IA direto, sem pop-up nem marcar o dia. */
   if (!/[?&]ia-foto=1\b/.test(location.search))
     setTimeout(mostrarPopupPrimeiroAcesso, 600);
 
