@@ -1,10 +1,19 @@
 /* Assistente IA de exemplo para demonstração — Tá ConferidoPro.
    Modelo visual e de uso do Assistente IA na demonstração, somente com informações do modelo:
    respostas de exemplo por foco e lembrete simulado salvo só neste aparelho.
+   No primeiro acesso do dia, se houver lembrete vencido/de hoje ou alerta do
+   modelo ainda não tratado, abre um pop-up de lembrete (uma vez por dia, por
+   demonstração, guardado no aparelho).
    "Executar (modelo)" numa ação move só a pendência do modelo neste aparelho
    (conclui alerta/tarefa ou muda a etapa do lead/cliente de exemplo) e, quando
    houver texto final, copia esse texto e mostra o botão de abrir o WhatsApp
    de exemplo — nunca envia nada sozinho nem altera dados reais.
+   A pergunta opcional também navega: comandos simples ("abrir cadastro de
+   cliente", "contas a pagar", "caixa", "nova venda"...) geram o cartão
+   "Ir para a tela (modelo)"; o botão Ir fecha o Assistente e abre a tela ou
+   o formulário de exemplo desta demonstração. A IA só navega — não cria,
+   salva, cobra nem envia nada; quem preenche e salva é a pessoa, neste
+   aparelho. Pergunta sem tela reconhecida mostra atalhos do modelo.
    A configuração de cada produto vem de window.TCP_IA_DEMO (index.html). */
 (function () {
   "use strict";
@@ -12,6 +21,7 @@
   if (!cfg || !cfg.focos || !cfg.focos.length) return;
   var CHAVE = "tcp-ia-demo-" + (cfg.slug || "demo") + "-lembretes";
   var CHAVE_PEND = "tcp-ia-demo-" + (cfg.slug || "demo") + "-pendencias-modelo";
+  var CHAVE_POPUP = "tcp-ia-demo-" + (cfg.slug || "demo") + "-popup-primeiro-acesso";
   /* Pendência do modelo de cada ação (por produto/foco/ordem da ação):
      tipo, nome de exemplo, etapa de -> para, alerta tratado e texto final.
      Tudo fictício: nenhum cliente, valor ou número real é usado ou alterado. */
@@ -20,7 +30,7 @@
       resumo: [
         { tipo: "Tarefa", pendencia: "Horário de amanhã sem confirmação (exemplo)", de: "A confirmar", para: "Confirmação preparada", alerta: 1,
           mensagem: "Olá! Tudo bem? Confirmando seu horário de amanhã aqui. Consegue vir? Se precisar remarcar, me chama por aqui. Obrigado!" },
-        { tipo: "Cliente", pendencia: "Fiado mais antigo — Maria (exemplo), R$ 180,00", de: "A cobrar", para: "Cobrança preparada",
+        { tipo: "Cliente", pendencia: "Fiado mais antigo — Maria (exemplo), R$ 180,00", de: "A cobrar", para: "Cobrança preparada", alerta: 0,
           mensagem: "Olá, Maria! Tudo bem? Passando para lembrar do valor de R$ 180,00 que ficou em aberto aqui. Consegue acertar hoje no Pix? Qualquer dúvida me chama. Obrigado!" }
       ],
       agenda: [
@@ -38,7 +48,7 @@
     },
     "gestao-pro": {
       resumo: [
-        { tipo: "Cliente", pendencia: "Título vencido de maior valor (exemplo), R$ 1.250,00", de: "A cobrar", para: "Cobrança preparada",
+        { tipo: "Cliente", pendencia: "Título vencido de maior valor (exemplo), R$ 1.250,00", de: "A cobrar", para: "Cobrança preparada", alerta: 0,
           mensagem: "Olá! Tudo bem? O título de R$ 1.250,00 venceu e ainda consta em aberto aqui. Consegue regularizar hoje? Se já pagou, me manda o comprovante que baixo na hora. Obrigado!" },
         { tipo: "Tarefa", pendencia: "Conta a pagar de amanhã (exemplo)", de: "A programar", para: "Programada no modelo", alerta: 1 }
       ],
@@ -57,7 +67,7 @@
     },
     "imobpro-imobiliaria": {
       resumo: [
-        { tipo: "Lead", pendencia: "Lead novo do apartamento (exemplo)", de: "Novo", para: "Em contato (rodízio)" },
+        { tipo: "Lead", pendencia: "Lead novo do apartamento (exemplo)", de: "Novo", para: "Em contato (rodízio)", alerta: 0 },
         { tipo: "Cliente", pendencia: "Aluguel vencido há 5 dias (exemplo)", de: "A cobrar", para: "Cobrança preparada", alerta: 1,
           mensagem: "Olá! Tudo bem? O aluguel deste mês ainda consta em aberto aqui na imobiliária. Consegue regularizar hoje? Se já pagou, me manda o comprovante que baixo na hora. Obrigado!" }
       ],
@@ -314,11 +324,245 @@
         : "<li>" + esc(alerta) + "</li>";
     }).join("") + "</ul>";
   }
-  function resultadoHtml(foco) {
+
+  /* ---------- Navegação por pergunta (modelo) ----------
+     Cada destino usa a navegação/formulário reais da própria demonstração
+     (funções globais da tela), então o botão Ir cai exatamente onde a pessoa
+     cairia tocando no menu. Nada é criado ou salvo pela IA: ela só abre a
+     tela/formulário de exemplo; preencher e salvar é com a pessoa. */
+  function chamar(nome) {
+    var fn = window[nome];
+    if (typeof fn !== "function") throw new Error("tela indisponível: " + nome);
+    return fn.apply(null, Array.prototype.slice.call(arguments, 1));
+  }
+  function clicar(sel) {
+    var el = document.querySelector(sel);
+    if (el) el.click();
+    return !!el;
+  }
+  function destino(id, rotulo, nota, padroes, ir) {
+    return { id: id, rotulo: rotulo, nota: nota || "", padroes: padroes, ir: ir };
+  }
+  var NOVO = "(novo|nova|cadastr\\w*|criar|adicionar|incluir|registrar|lancar)";
+  var NAVEGACAO = {
+    "gestao-essencial": [
+      destino("novo-cliente", "Clientes → Novo cliente", "",
+        [new RegExp(NOVO + "[^?]*cliente"), /cadastro de cliente/],
+        function () { chamar("irPara", "clientes"); chamar("novoCliente"); }),
+      destino("novo-agendamento", "Agenda → Novo agendamento", "",
+        [new RegExp(NOVO + "[^?]*(agendamento|horario|atendimento)"), /\bagendar\b/, /marcar[^?]*(horario|atendimento)/],
+        function () { chamar("irPara", "agenda"); chamar("novoAgendamento"); }),
+      destino("nova-venda", "Caixa → Novo recebimento (venda)", "",
+        [new RegExp(NOVO + "[^?]*(venda|recebimento|entrada|conta[^?]*receber)"), /\bvenda\b/, /\bvender\b/],
+        function () { chamar("irPara", "caixa"); chamar("lancamentoManual", "entrada"); }),
+      destino("contas-receber", "Caixa (contas a receber / fiado)",
+        "Nesta demonstração as contas a receber e o fiado ficam no Caixa.",
+        [/conta[^?]*receber/, /a receber/],
+        function () { chamar("irPara", "caixa"); }),
+      destino("nova-despesa", "Caixa → Nova despesa (conta a pagar)",
+        "Nesta demonstração não há tela separada de contas a pagar: a conta entra como despesa no Caixa.",
+        [new RegExp(NOVO + "[^?]*(conta[^?]*pagar|despesa)")],
+        function () { chamar("irPara", "caixa"); chamar("lancamentoManual", "saida"); }),
+      destino("contas-pagar", "Caixa (contas a pagar / despesas)",
+        "Nesta demonstração não há tela separada de contas a pagar: elas ficam no Caixa, como despesas.",
+        [/conta[^?]*pagar/, /a pagar/, /\bdespesa\b/, /pagar[^?]*conta/],
+        function () { chamar("irPara", "caixa"); }),
+      destino("fiado", "Caixa (fiado e cobrança)", "",
+        [/fiado/, /cobranca/, /\bcobrar\b/, /inadimpl/],
+        function () { chamar("irPara", "caixa"); }),
+      destino("agenda", "Agenda", "",
+        [/agenda/, /agendamento/, /horario/],
+        function () { chamar("irPara", "agenda"); }),
+      destino("clientes", "Clientes", "",
+        [/cliente/],
+        function () { chamar("irPara", "clientes"); }),
+      destino("caixa", "Caixa", "",
+        [/caixa/, /\bentrada/, /\bsaida/],
+        function () { chamar("irPara", "caixa"); }),
+      destino("comissoes", "Comissões", "",
+        [/comiss/],
+        function () { chamar("irPara", "comissoes"); }),
+      destino("relatorios", "Relatórios", "",
+        [/relatorio/, /\bpdf\b/, /excel/],
+        function () { chamar("irPara", "relatorios"); }),
+      destino("ajustes", "Ajustes (serviços e profissionais)", "",
+        [/ajuste/, /servico/, /profissional/, /equipe/, /configura/],
+        function () { chamar("irPara", "ajustes"); })
+    ],
+    "gestao-pro": [
+      destino("nova-conta-pagar", "Contas → Nova conta a pagar", "",
+        [new RegExp(NOVO + "[^?]*(conta[^?]*pagar|despesa)"), /cadastr\\w*[^?]*pagar/],
+        function () { chamar("go", "contas"); chamar("openForm"); clicar("#segOut"); }),
+      destino("novo-cliente", "Contas → Nova conta a receber (cadastro do cliente)",
+        "Nesta demonstração o cliente é cadastrado na própria conta a receber, no campo Cliente.",
+        [new RegExp(NOVO + "[^?]*(venda|conta[^?]*receber|recebimento|cliente)"), /cadastro de cliente/, /\bvenda\b/, /\bvender\b/],
+        function () { chamar("go", "contas"); chamar("openForm"); clicar("#segIn"); }),
+      destino("nova-conta", "Contas → Nova conta", "",
+        [new RegExp(NOVO + "[^?]*conta")],
+        function () { chamar("go", "contas"); chamar("openForm"); }),
+      destino("contas-pagar", "Contas → A pagar", "",
+        [/conta[^?]*pagar/, /a pagar/, /pagamento/, /despesa/],
+        function () { chamar("goContas", "pagar"); }),
+      destino("contas-receber", "Contas → A receber", "",
+        [/conta[^?]*receber/, /a receber/, /recebimento/],
+        function () { chamar("goContas", "receber"); }),
+      destino("cobranca", "Contas → Atrasadas (cobrança)", "",
+        [/atrasad/, /cobranca/, /\bcobrar\b/, /vencid/, /inadimpl/],
+        function () { chamar("goContas", "atrasadas"); }),
+      destino("clientes", "Contas → A receber (clientes)",
+        "Nesta demonstração os clientes aparecem nas contas a receber.",
+        [/cliente/],
+        function () { chamar("goContas", "receber"); }),
+      destino("agenda", "Início (vencimentos)",
+        "Nesta demonstração não há tela de agenda: os vencimentos de hoje e os próximos ficam no Início.",
+        [/agenda/, /compromisso/],
+        function () { chamar("go", "inicio"); }),
+      destino("caixa", "Fluxo (caixa)", "",
+        [/caixa/, /fluxo/, /saldo/],
+        function () { chamar("go", "fluxo"); }),
+      destino("conciliacao", "Conciliação", "",
+        [/concilia/, /extrato/, /\bofx\b/, /banco/],
+        function () { chamar("go", "conciliacao"); }),
+      destino("relatorios", "Relatórios", "",
+        [/relatorio/, /\bpdf\b/, /excel/],
+        function () { chamar("go", "relatorios"); }),
+      destino("equipe", "Equipe", "",
+        [/equipe/, /funcionario/, /usuario/, /permiss/],
+        function () { chamar("go", "equipe"); }),
+      destino("contas", "Contas (vencimentos)", "",
+        [/conta/, /\bvenc/],
+        function () { chamar("goContas", "abertas"); }),
+      destino("inicio", "Início", "",
+        [/inicio/, /resumo/, /painel/],
+        function () { chamar("go", "inicio"); })
+    ],
+    "imobpro-imobiliaria": [
+      destino("novo-lead", "Leads → Novo lead (cadastro do cliente)", "",
+        [new RegExp(NOVO + "[^?]*(lead|cliente)"), /cadastro de (lead|cliente)/],
+        function () { chamar("irPara", "leads"); chamar("novoLead"); }),
+      destino("novo-imovel", "Imóveis → Novo imóvel", "",
+        [new RegExp(NOVO + "[^?]*(imovel|apartamento|casa|terreno)")],
+        function () { chamar("irPara", "imoveis"); chamar("formImovel"); }),
+      destino("novo-contrato", "Locação → Novo contrato", "",
+        [new RegExp(NOVO + "[^?]*(contrato|locacao|aluguel)")],
+        function () { chamar("irPara", "locacao"); chamar("formContrato"); }),
+      destino("nova-conta-pagar", "Financeiro → Nova conta a pagar", "",
+        [new RegExp(NOVO + "[^?]*(conta[^?]*pagar|despesa)")],
+        function () {
+          chamar("irPara", "financeiro"); chamar("formConta");
+          var tipo = document.querySelector('#sheet select[name="tipo"]');
+          if (tipo) tipo.value = "Pagar";
+        }),
+      destino("nova-conta-receber", "Financeiro → Nova conta a receber", "",
+        [new RegExp(NOVO + "[^?]*(conta[^?]*receber|recebimento)")],
+        function () {
+          chamar("irPara", "financeiro"); chamar("formConta");
+          var tipo = document.querySelector('#sheet select[name="tipo"]');
+          if (tipo) tipo.value = "Receber";
+        }),
+      destino("novo-corretor", "Comissões → Novo corretor", "",
+        [new RegExp(NOVO + "[^?]*corretor")],
+        function () { chamar("irPara", "comissoes"); chamar("formCorretor"); }),
+      destino("contas-pagar", "Financeiro (contas a pagar)", "",
+        [/conta[^?]*pagar/, /a pagar/],
+        function () { chamar("irPara", "financeiro"); }),
+      destino("financeiro", "Financeiro (contas e caixa)", "",
+        [/conta[^?]*receber/, /a receber/, /financeiro/, /caixa/, /conta/],
+        function () { chamar("irPara", "financeiro"); }),
+      destino("cobranca", "Locação (cobrança de aluguel)", "",
+        [/cobranca/, /\bcobrar\b/, /aluguel[^?]*vencid/, /inadimpl/],
+        function () { chamar("irPara", "locacao"); }),
+      destino("imoveis", "Imóveis", "",
+        [/imovel/, /imoveis/, /apartamento/],
+        function () { chamar("irPara", "imoveis"); }),
+      destino("venda", "Leads (funil de venda)", "",
+        [/\bvenda\b/, /\bvender\b/, /fechar[^?]*(venda|negocio)/, /funil/],
+        function () { chamar("irPara", "leads"); }),
+      destino("agenda", "Painel (visitas de hoje)",
+        "Nesta demonstração não há tela de agenda separada: as visitas de hoje ficam no Painel.",
+        [/agenda/, /visita/],
+        function () { chamar("irPara", "painel"); }),
+      destino("leads", "Leads", "",
+        [/lead/, /cliente/],
+        function () { chamar("irPara", "leads"); }),
+      destino("locacao", "Locação", "",
+        [/locacao/, /aluguel/, /contrato/, /inquilino/, /proprietario/, /repasse/],
+        function () { chamar("irPara", "locacao"); }),
+      destino("comissoes", "Comissões (equipe)", "",
+        [/comiss/, /corretor/, /equipe/],
+        function () { chamar("irPara", "comissoes"); }),
+      destino("conciliacao", "Conciliação", "",
+        [/concilia/, /extrato/, /\bofx\b/, /banco/],
+        function () { chamar("irPara", "conciliacao"); }),
+      destino("relatorio", "Relatório", "",
+        [/relatorio/, /\bpdf\b/, /excel/],
+        function () { chamar("irPara", "relatorio"); }),
+      destino("painel", "Painel", "",
+        [/painel/, /inicio/, /resumo/],
+        function () { chamar("irPara", "painel"); })
+    ]
+  };
+  var ATALHOS = {
+    "gestao-essencial": ["novo-cliente", "novo-agendamento", "nova-venda", "nova-despesa", "agenda", "caixa"],
+    "gestao-pro": ["novo-cliente", "contas-pagar", "contas-receber", "caixa", "conciliacao", "relatorios"],
+    "imobpro-imobiliaria": ["novo-lead", "novo-imovel", "leads", "financeiro", "locacao", "comissoes"]
+  };
+  var EXEMPLOS_NAV = {
+    "gestao-essencial": "abrir cadastro de cliente”, “nova venda”, “contas a pagar” ou “agenda",
+    "gestao-pro": "abrir cadastro de cliente”, “contas a pagar”, “caixa” ou “conciliação",
+    "imobpro-imobiliaria": "abrir cadastro de lead”, “novo imóvel”, “contas a pagar” ou “locação"
+  };
+  function destinosDoProduto() { return NAVEGACAO[cfg.slug] || []; }
+  function destinoPorId(id) {
+    return destinosDoProduto().filter(function (d) { return d.id === id; })[0] || null;
+  }
+  function reconhecerDestino(pergunta) {
+    var t = semAcento(String(pergunta || "")).trim();
+    if (!t) return null;
+    var lista = destinosDoProduto();
+    for (var i = 0; i < lista.length; i++)
+      for (var j = 0; j < lista[i].padroes.length; j++)
+        if (lista[i].padroes[j].test(t)) return lista[i];
+    return null;
+  }
+  function notaNavegacao(dest) {
+    return (dest && dest.nota ? dest.nota + " " : "") +
+      "Na demonstração, o botão Ir só abre a tela/formulário de exemplo neste " +
+      "aparelho — a IA não cria, salva, cobra nem envia nada. Se preencher um " +
+      "formulário, quem salva é você, só neste aparelho. No plano pago, com o " +
+      "adicional de IA ativado, o mesmo pedido abre a tela real da empresa.";
+  }
+  function navegacaoHtml(pergunta) {
+    if (!pergunta || !String(pergunta).trim()) return "";
+    var dest = reconhecerDestino(pergunta);
+    if (dest) {
+      return cartao("navegacao", "Ir para a tela (modelo)",
+        "<p>Entendi o pedido: <strong>" + esc(dest.rotulo) + "</strong>. " +
+        "Toque em Ir que eu fecho o Assistente e abro essa tela da demonstração.</p>" +
+        '<button type="button" class="tcp-ia-ir" data-ir-tela="' + esc(dest.id) +
+        '" aria-label="Ir para ' + esc(dest.rotulo) + ' (modelo)">Ir para ' +
+        esc(dest.rotulo) + " (modelo)</button>" +
+        '<p class="tcp-ia-nav-nota">' + esc(notaNavegacao(dest)) + "</p>");
+    }
+    var atalhos = (ATALHOS[cfg.slug] || []).map(destinoPorId).filter(Boolean);
+    if (!atalhos.length) return "";
+    return cartao("navegacao", "Ir para uma tela (modelo)",
+      "<p>Não reconheci uma tela em “" + esc(pergunta) + "”. Na demonstração eu " +
+      "navego por comando simples — toque num atalho ou tente “" +
+      esc(EXEMPLOS_NAV[cfg.slug] || "abrir caixa") + "”.</p>" +
+      '<div class="tcp-ia-atalhos">' + atalhos.map(function (d) {
+        return '<button type="button" class="tcp-ia-atalho" data-ir-tela="' + esc(d.id) +
+          '" aria-label="Ir para ' + esc(d.rotulo) + ' (modelo)">' + esc(d.rotulo) + "</button>";
+      }).join("") + "</div>" +
+      '<p class="tcp-ia-nav-nota">' + esc(notaNavegacao(null)) + "</p>");
+  }
+
+  function resultadoHtml(foco, pergunta) {
     var html = '<div class="tcp-ia-exemplo"><strong>Demonstração</strong> — somente com informações do modelo. ' +
       "No plano pago, com o adicional de IA ativado, a resposta é gerada " +
       "pela inteligência artificial a partir dos dados reais da empresa.</div>";
     html += '<div class="tcp-ia-cards">';
+    html += navegacaoHtml(pergunta);
     html += cartao("destaque", "Resumo", "<p>" + esc(foco.resumo) + "</p>");
     if (foco.acoes && foco.acoes.length)
       html += cartao("pendencia", "Pendências do modelo", pendenciasHtml(foco));
@@ -376,7 +620,10 @@
           esc(f.label) + "</button>";
       }).join("") + "</div>" +
       '<div class="tcp-ia-pergunta"><label class="tcp-ia-label" for="tcp-ia-pergunta">Pergunta (opcional)</label>' +
-      '<input type="text" id="tcp-ia-pergunta" placeholder="Ex.: ' + esc(cfg.exemploPergunta) + '"></div>' +
+      '<input type="text" id="tcp-ia-pergunta" placeholder="Ex.: ' + esc(cfg.exemploPergunta) + '">' +
+      '<p class="tcp-ia-pergunta-dica">Também navega nas telas do modelo: peça “' +
+      esc(EXEMPLOS_NAV[cfg.slug] || "abrir caixa") +
+      '”, toque em Analisar e depois no botão Ir.</p></div>' +
       '<button type="button" class="tcp-ia-analisar" id="tcp-ia-analisar">' +
       '<span class="tcp-ia-spark"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar com IA</button>' +
       '<div class="tcp-ia-resultado" id="tcp-ia-resultado" aria-live="polite"></div>' +
@@ -449,8 +696,28 @@
         });
       });
     });
+    var perguntaAtual = "";
     function ligarResultado(foco) {
       var alvo = fundo.querySelector("#tcp-ia-resultado");
+      alvo.querySelectorAll("[data-ir-tela]").forEach(function (botaoIr) {
+        botaoIr.addEventListener("click", function () {
+          var dest = destinoPorId(botaoIr.getAttribute("data-ir-tela"));
+          if (!dest || botaoIr.disabled) return;
+          botaoIr.disabled = true;
+          try {
+            dest.ir(); /* abre a tela/formulário real da demonstração */
+          } catch (e) {
+            botaoIr.disabled = false;
+            botaoIr.textContent = "Não consegui abrir essa tela aqui — toque para tentar de novo";
+            return;
+          }
+          fechar(); /* fecha o Assistente e deixa a tela aberta */
+          var campo = document.querySelector(
+            "#modal-root input, #sheet input, #overlay.open input, .sheet input");
+          if (campo) setTimeout(function () { campo.focus({ preventScroll: true }); }, 80);
+          else window.scrollTo(0, 0);
+        });
+      });
       alvo.querySelectorAll("[data-executar-acao]").forEach(function (botaoAcao) {
         botaoAcao.addEventListener("click", function () {
           var indice = parseInt(botaoAcao.getAttribute("data-executar-acao"), 10);
@@ -466,7 +733,7 @@
           salvarPendencias(mapa);
           var mensagem = mensagemDaAcao(foco, efeito);
           function mostrar(copiou) {
-            alvo.innerHTML = resultadoHtml(foco);
+            alvo.innerHTML = resultadoHtml(foco, perguntaAtual);
             ligarResultado(foco);
             var descricao = alvo.querySelectorAll(".tcp-ia-acao-feito")[indice];
             if (descricao)
@@ -498,22 +765,138 @@
       if (restaurar) restaurar.addEventListener("click", function () {
         salvarPendencias({});
         salvarLembretes(lerLembretes().filter(function (l) { return !l.acaoDemo; }));
-        alvo.innerHTML = resultadoHtml(foco);
+        alvo.innerHTML = resultadoHtml(foco, perguntaAtual);
         ligarResultado(foco);
         pintarAgentes("Pendências do exemplo restauradas neste aparelho.");
         pintarBotao();
       });
     }
+    fundo.querySelector("#tcp-ia-pergunta").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") fundo.querySelector("#tcp-ia-analisar").click();
+    });
     fundo.querySelector("#tcp-ia-analisar").addEventListener("click", function () {
       var foco = cfg.focos.filter(function (f) { return f.id === focoAtual; })[0] || cfg.focos[0];
       var alvo = fundo.querySelector("#tcp-ia-resultado");
-      alvo.innerHTML = resultadoHtml(foco);
+      perguntaAtual = fundo.querySelector("#tcp-ia-pergunta").value.trim();
+      alvo.innerHTML = resultadoHtml(foco, perguntaAtual);
       ligarResultado(foco);
       alvo.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     var painel = fundo.querySelector(".tcp-ia-painel"); painel.setAttribute("tabindex", "-1"); painel.focus({ preventScroll: true });
   }
   botao.addEventListener("click", abrir);
+
+
+  /* Pop-up de lembrete no primeiro acesso do dia (demonstração).
+     Mostra, no máximo 5 itens: lembretes criados neste aparelho vencidos ou
+     de hoje e alertas do "Resumo do dia" do modelo ainda não tratados
+     (executar a ação correspondente no modelo trata o alerta). Sem item,
+     sem pop-up. Ao mostrar, grava a data local de hoje nesta demonstração:
+     fechar, clicar fora, Esc ou abrir o Assistente não repete no mesmo dia.
+     Nada é enviado e nenhum dado real é usado. */
+  function dataLocalHoje() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function itensDoPopup() {
+    var agora = new Date();
+    var fimHoje = new Date(); fimHoje.setHours(23, 59, 59, 999);
+    var itens = lerLembretes()
+      .filter(function (l) { return !l.feito && new Date(l.quando) <= fimHoje; })
+      .sort(function (a, b) { return new Date(a.quando) - new Date(b.quando); })
+      .map(function (l) {
+        var quando = new Date(l.quando);
+        return {
+          selo: quando <= agora ? "Lembrete vencido" : "Lembrete de hoje",
+          texto: l.titulo + " — " + fmtData(quando)
+        };
+      });
+    var resumo = cfg.focos.filter(function (f) { return f.id === "resumo"; })[0] || cfg.focos[0];
+    var tratados = {};
+    cfg.focos.forEach(function (foco) {
+      /* Só Resumo e Cobrança tratam os alertas do Resumo; os índices de
+         alerta dos outros focos são de outros assuntos. */
+      if (foco.id !== "resumo" && foco.id !== "cobranca") return;
+      (foco.acoes || []).forEach(function (texto, indice) {
+        var efeito = efeitoDaAcao(foco, indice, texto);
+        if (typeof efeito.alerta === "number" && estadoDaAcao(foco, texto))
+          tratados[efeito.alerta] = true;
+      });
+    });
+    (resumo.alertas || []).forEach(function (alerta, indice) {
+      if (!tratados[indice]) itens.push({ selo: "Alerta do modelo", texto: alerta });
+    });
+    return itens;
+  }
+  function mostrarPopupPrimeiroAcesso() {
+    if (fundo) return; /* Assistente já aberto: não empilha pop-up */
+    var hoje = dataLocalHoje();
+    try { if (localStorage.getItem(CHAVE_POPUP) === hoje) return; } catch (e) {}
+    var itens = itensDoPopup();
+    if (!itens.length) return; /* sem pendência = sem pop-up (e não marca o dia) */
+    try { localStorage.setItem(CHAVE_POPUP, hoje); } catch (e) {}
+    var visiveis = itens.slice(0, 5);
+    var restantes = itens.length - visiveis.length;
+    var fundoPopup = document.createElement("div");
+    fundoPopup.className = "tcp-ia-popup-fundo";
+    fundoPopup.innerHTML =
+      '<div class="tcp-ia-popup" role="dialog" aria-modal="true" ' +
+      'aria-labelledby="tcp-ia-popup-titulo">' +
+      '<div class="tcp-ia-popup-cabecalho"><div class="tcp-ia-marca">' +
+      '<span class="tcp-ia-icone"><svg class="tcp-ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span>' +
+      "<div><h3>Assistente IA</h3>" +
+      '<span class="tcp-ia-assinatura">Tá Conferido<span class="tcp-ia-pro">Pro</span>' +
+      '<span class="tcp-ia-check" aria-hidden="true">✓</span></span></div></div>' +
+      '<button type="button" class="tcp-ia-fechar" id="tcp-ia-popup-fechar" ' +
+      'aria-label="Fechar lembrete">Fechar</button></div>' +
+      '<div class="tcp-ia-popup-corpo">' +
+      '<span class="tcp-ia-selo">Demonstração — somente com informações do modelo</span>' +
+      '<h4 id="tcp-ia-popup-titulo">Lembretes da IA para hoje</h4>' +
+      '<p class="tcp-ia-popup-intro">' + itens.length +
+      (itens.length === 1 ? " item pedindo" : " itens pedindo") +
+      " atenção hoje:</p>" +
+      '<ul class="tcp-ia-popup-lista">' + visiveis.map(function (item) {
+        return '<li><span class="tcp-ia-popup-selo">' + esc(item.selo) + "</span>" +
+          "<span>" + esc(item.texto) + "</span></li>";
+      }).join("") + "</ul>" +
+      (restantes
+        ? '<p class="tcp-ia-popup-mais">+ ' + restantes +
+          (restantes === 1 ? " outro item" : " outros itens") +
+          " no Assistente IA.</p>"
+        : "") +
+      '<p class="tcp-ia-popup-nota">Na demonstração, são informações do modelo ' +
+      "salvas só neste aparelho — nada é enviado. No plano pago, com o adicional " +
+      "de IA ativado, este aviso aparece no primeiro acesso do dia com os dados " +
+      "reais da empresa.</p>" +
+      '<div class="tcp-ia-popup-botoes">' +
+      '<button type="button" class="tcp-ia-popup-abrir" id="tcp-ia-popup-abrir">' +
+      "Abrir Assistente IA</button>" +
+      '<button type="button" class="tcp-ia-popup-entendi" id="tcp-ia-popup-entendi">' +
+      "Entendi</button></div></div></div>";
+    document.body.appendChild(fundoPopup);
+    function fecharPopup(abrirAssistente) {
+      fundoPopup.remove();
+      document.removeEventListener("keydown", teclaPopup);
+      if (abrirAssistente) abrir(); else botao.focus();
+    }
+    function teclaPopup(e) { if (e.key === "Escape") fecharPopup(false); }
+    document.addEventListener("keydown", teclaPopup);
+    fundoPopup.addEventListener("click", function (e) {
+      if (e.target === fundoPopup) fecharPopup(false);
+    });
+    fundoPopup.querySelector("#tcp-ia-popup-fechar")
+      .addEventListener("click", function () { fecharPopup(false); });
+    fundoPopup.querySelector("#tcp-ia-popup-entendi")
+      .addEventListener("click", function () { fecharPopup(false); });
+    fundoPopup.querySelector("#tcp-ia-popup-abrir")
+      .addEventListener("click", function () { fecharPopup(true); });
+    fundoPopup.querySelector("#tcp-ia-popup-entendi").focus({ preventScroll: true });
+  }
+  /* Pequena espera para a demonstração pintar antes do aviso. O atalho de
+     foto (?ia-foto=1) abre o Assistente direto, sem pop-up nem marcar o dia. */
+  if (!/[?&]ia-foto=1\b/.test(location.search))
+    setTimeout(mostrarPopupPrimeiroAcesso, 600);
 
   /* Atalho para foto/divulgação: ?ia-foto=1 abre, cria o lembrete de exemplo e analisa. */
   if (/[?&]ia-foto=1\b/.test(location.search)) {

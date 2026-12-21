@@ -1,6 +1,7 @@
 /* Assistente IA de exemplo (demonstração) — padrão Tá ConferidoPro: navy + verde do Pro/check.
    Demonstração somente com informações do modelo: respostas de exemplo, lembrete simulado neste
-   aparelho e "Executar (modelo)" que move a pendência do modelo e copia o texto final. */
+   aparelho, "Executar (modelo)" que move a pendência do modelo e copia o texto final, e pergunta
+   opcional que navega nas telas do modelo (botão Ir abre a tela/formulário de exemplo). */
 .tcp-ia-botao{position:fixed;right:1rem;bottom:1rem;z-index:9990;display:inline-flex;align-items:center;gap:.45rem;border:1px solid rgba(28,199,92,.65);border-radius:999px;padding:.85rem 1.25rem;cursor:pointer;background:linear-gradient(135deg,#16345f 0%,#0b1f3a 62%,#071528 100%);color:#fff;font:inherit;font-weight:800;letter-spacing:.02em;box-shadow:0 12px 30px rgba(7,21,40,.42),0 0 0 4px rgba(28,199,92,.14);transition:transform .16s ease,box-shadow .16s ease}
 .tcp-ia-botao:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(7,21,40,.46),0 0 0 5px rgba(28,199,92,.2)}
 .tcp-ia-botao .tcp-ia-spark{color:#1cc75c;font-size:1.05rem;line-height:1}
@@ -94,3 +95,37 @@
 .tcp-ia-restaurar{margin-top:.65rem;border:1.5px solid #cfdbee;border-radius:999px;background:#fff;color:var(--ia-navy);font:inherit;font-size:.88rem;font-weight:800;padding:.5rem .9rem;min-height:44px;cursor:pointer}
 .tcp-ia-restaurar:hover{border-color:#1cc75c}
 .tcp-ia-whatsapp:focus-visible,.tcp-ia-restaurar:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
+/* Pop-up de lembrete da IA no primeiro acesso do dia (demonstração/modelo). */
+.tcp-ia-popup-fundo{position:fixed;inset:0;z-index:9992;background:rgba(4,16,32,.62);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box;font-family:inherit}
+.tcp-ia-popup{--ia-verde:#1cc75c;--ia-navy:#0b1f3a;background:linear-gradient(180deg,#f2f7ff 0%,#fff 34%);width:min(520px,100%);max-height:92dvh;overflow:auto;border:1px solid rgba(18,41,77,.16);border-radius:26px;box-sizing:border-box;box-shadow:0 28px 70px rgba(4,16,32,.42);animation:tcp-ia-sobe .22s ease-out;color:#16283f}
+.tcp-ia-popup-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.05rem 1.15rem 1rem;background:radial-gradient(340px 150px at 88% -45%,rgba(28,199,92,.38),transparent 65%),linear-gradient(120deg,#173a6b 0%,#0b1f3a 58%,#071528 100%);border-bottom:3px solid var(--ia-verde);border-radius:26px 26px 0 0;color:#fff}
+.tcp-ia-popup-cabecalho h3{margin:0;color:#fff;font-size:1.32rem;letter-spacing:-.01em}
+.tcp-ia-popup-corpo{padding:1.1rem 1.15rem 1.25rem}
+.tcp-ia-popup-corpo h4{margin:0 0 .35rem;color:var(--ia-navy);font-size:1.18rem;letter-spacing:-.01em}
+.tcp-ia-popup-intro{margin:0 0 .8rem;color:#5b6b80;line-height:1.45}
+.tcp-ia-popup-lista{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.tcp-ia-popup-lista li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;background:#fff;border:1px solid #dde7f4;border-left:5px solid #e8a13a;border-radius:14px;padding:.7rem .85rem;line-height:1.4;box-shadow:0 5px 16px rgba(11,31,58,.07)}
+.tcp-ia-popup-selo{flex:none;background:#0b1f3a;color:#fff;border-radius:999px;padding:.18rem .55rem;font-size:.72rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.tcp-ia-popup-mais{margin:.65rem 0 0;color:#5b6b80;font-size:.9rem;font-weight:700}
+.tcp-ia-popup-nota{margin:.85rem 0 0;color:#5b6b80;font-size:.85rem;line-height:1.45}
+.tcp-ia-popup-botoes{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+.tcp-ia-popup-abrir{flex:1 1 200px;min-height:52px;border:0;border-radius:16px;cursor:pointer;background:linear-gradient(120deg,#173a6b 0%,#0b1f3a 62%,#071528 100%);color:#fff;font:inherit;font-size:1rem;font-weight:800;box-shadow:inset 0 -3px 0 #1cc75c,0 12px 26px rgba(11,31,58,.3)}
+.tcp-ia-popup-abrir:hover{filter:brightness(1.1)}
+.tcp-ia-popup-entendi{flex:1 1 130px;min-height:52px;border:1.5px solid #1cc75c;border-radius:16px;background:#eafaf1;color:#0c6b34;font:inherit;font-size:1rem;font-weight:900;cursor:pointer}
+.tcp-ia-popup-entendi:hover{background:#d8f5e4}
+.tcp-ia-popup-abrir:focus-visible,.tcp-ia-popup-entendi:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
+@media(max-width:480px){.tcp-ia-popup-fundo{padding:.7rem}.tcp-ia-popup-corpo{padding-left:.95rem;padding-right:.95rem}.tcp-ia-popup-botoes{flex-direction:column}.tcp-ia-popup-abrir,.tcp-ia-popup-entendi{flex:none;width:100%}}
+@media(prefers-reduced-motion:reduce){.tcp-ia-popup{animation:none}}
+@media print{.tcp-ia-popup-fundo{display:none!important}}
+/* Navegação por pergunta (modelo): cartão "Ir para a tela" + atalhos. */
+.tcp-ia-pergunta-dica{margin:.5rem 0 0;color:#5b6b80;font-size:.86rem;line-height:1.45}
+.tcp-ia-card.navegacao{border-left-color:#0b1f3a;background:linear-gradient(180deg,#f0fbf4,#fff)}
+.tcp-ia-ir{display:block;width:100%;min-height:52px;margin-top:.75rem;border:0;border-radius:16px;cursor:pointer;background:linear-gradient(120deg,#173a6b 0%,#0b1f3a 62%,#071528 100%);color:#fff;font:inherit;font-size:1rem;font-weight:800;box-shadow:inset 0 -3px 0 #1cc75c,0 12px 26px rgba(11,31,58,.3);padding:.7rem 1rem}
+.tcp-ia-ir:hover:not(:disabled){filter:brightness(1.1)}
+.tcp-ia-ir:disabled{opacity:.55;cursor:wait}
+.tcp-ia-nav-nota{margin:.65rem 0 0;color:#5b6b80;font-size:.85rem;line-height:1.45}
+.tcp-ia-atalhos{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.tcp-ia-atalho{flex:1 1 calc(50% - .5rem);border:1.5px solid #1cc75c;border-radius:999px;background:#eafaf1;color:#0c6b34;font:inherit;font-size:.9rem;font-weight:800;padding:.6rem .8rem;min-height:48px;cursor:pointer}
+.tcp-ia-atalho:hover{background:#d8f5e4}
+.tcp-ia-ir:focus-visible,.tcp-ia-atalho:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
+@media(max-width:480px){.tcp-ia-atalho{flex-basis:100%}}
