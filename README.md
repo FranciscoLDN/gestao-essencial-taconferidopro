@@ -102,6 +102,10 @@ caixa → comissões e o link do cliente.
   estoque neste modelo; ajustáveis por cliente na adaptação.
 
 ## Auditoria 2026-12-19 — banner de demonstração
-- Banner permanente conferido em todas as telas do dono (agenda, caixa, clientes, comissões, relatórios, ajustes): "Demonstração com dados de exemplo, só neste aparelho e sem login. No plano pago: login da equipe, dados na nuvem e backup automático." + botão **Assinar no WhatsApp** (wa.me/5511952316451).
+- Banner permanente conferido em todas as telas do dono (agenda, caixa, clientes, comissões, relatórios, ajustes): "Demonstração com dados de exemplo, só neste aparelho e sem login. No plano pago: login da equipe e dados na nuvem." + botão **Assinar no WhatsApp** (wa.me/5511952316451).
 - O banner **não** aparece na tela de agendamento do cliente (`?agendar`).
 - Cache `gestao-essencial-v5-banner-demonstracao` para forçar a atualização no aparelho.
+
+## Correção 2026-12-21 — sem promessa de backup (v21)
+- Banner sem "backup automático" (backup ainda não ativo/provado): "No plano pago (R$ 79/mês, sem IA): login da equipe e dados na nuvem. Quer inteligência artificial? É o Gestão Pro, com Analisar IA PRO incluída."
+- Cache `gestao-essencial-v21-sem-backup`. Sem IA no Essencial.
