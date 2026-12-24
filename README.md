@@ -109,3 +109,12 @@ caixa → comissões e o link do cliente.
 ## Correção 2026-12-21 — sem promessa de backup (v21)
 - Banner sem "backup automático" (backup ainda não ativo/provado): "No plano pago (R$ 79/mês, sem IA): login da equipe e dados na nuvem. Quer inteligência artificial? É o Gestão Pro, com Analisar IA PRO incluída."
 - Cache `gestao-essencial-v21-sem-backup`. Sem IA no Essencial.
+
+## Fase 1 de automações (v22) — fila "Hoje precisa de você", sem IA
+- **Data local corrigida**: "hoje" usa a data do aparelho (antes UTC virava o dia à noite no Brasil).
+- Fila única no topo da Agenda de hoje, montada por regra e sem duplicar: confirmar horários de hoje/amanhã, fiado antigo (3+ dias) e promessa vencida, comissão a pagar pelo **saldo total** do profissional e maior buraco na agenda. Cada cartão com **Aprovar / Editar / Ignorar** (ignorar lembra amanhã; essenciais primeiro, resto em "ver detalhes").
+- Confirmação e cobrança de fiado: texto pronto editável por idade da dívida, abre o WhatsApp para envio **manual, um a um**; abrir registra a **tentativa** (nunca conta como enviado) e dá para registrar a **promessa** de pagamento — o cartão some até a data e volta se vencer. Receber fiado e pagar comissão continuam confirmação manual.
+- Próxima ação escrita em cada cartão; atalhos diretos (+ Agendar, Caixa/fiado, Comissões); buraco aprova já com agendamento preenchido.
+- Cliente reconhecido pelo telefone no balcão (não duplica cadastro) e serviço/profissional preenchidos pelo último atendimento, editáveis.
+- Continua **sem IA** (nenhum botão ou pergunta de IA) e R$ 79/mês. Cache `gestao-essencial-v22-fase1-hoje`.
+- Teto da demonstração: dados só neste aparelho; a fila só roda com o sistema aberto. Link do cliente e sincronização são da versão em nuvem.

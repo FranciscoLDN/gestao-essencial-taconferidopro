@@ -21,7 +21,7 @@ a{color:inherit}
 .topbar .biz span{font-size:11.5px;color:#b9cbe4;white-space:nowrap}
 .topbar .spacer{flex:1}
 .btn-link-agenda{background:var(--green);color:#fff;border:0;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13.5px;white-space:nowrap}
-main{max-width:880px;margin:0 auto;padding:16px 14px 110px}
+main{max-width:880px;margin:0 auto;padding:16px 14px 150px}
 h1.page{font-size:22px;margin:4px 0 2px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
 
@@ -216,3 +216,16 @@ details.more summary::-webkit-details-marker{display:none}
 .tcp-pro{color:#00a85c !important;display:inline !important}
 .tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
 @media (max-width:430px){.topbar .biz span{font-size:10px}.btn-link-agenda{padding:9px 9px;font-size:12.5px}}
+
+/* Fase 1 (v22): fila "Hoje precisa de você" — essencial primeiro, botões
+   grandes embaixo do texto (nunca espremidos ao lado) no celular */
+.fila{border:1.5px solid #bbf7d0;background:linear-gradient(180deg,#f0fdf4,#fff 55%)}
+.fila-atalhos{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.fila-item{border-top:1px solid var(--line);padding:13px 0 4px;margin-top:10px}
+.fila-item:first-of-type{border-top:0}
+.b-fila{background:var(--navy);color:#fff}
+.fila-proxima{color:var(--green-dark);font-weight:600;margin-top:5px}
+.fila-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.fila-actions .btn{flex:1;min-width:96px;padding:11px 10px;min-height:48px;font-size:14.5px}
+.linklike{background:none;border:0;color:var(--navy);font-weight:700;text-decoration:underline;padding:2px}
+.list-item.destaque{background:#fffbeb;border:1.5px solid #f59e0b;border-radius:12px;padding-left:10px;padding-right:10px}

@@ -10,9 +10,17 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const BRL = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+/* Data LOCAL do aparelho (nunca UTC: à noite no Brasil o UTC já virou o dia
+   e a agenda "de hoje" mostrava amanhã antes da meia-noite). */
+function isoLocal(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
 function hojeISO(offset = 0) {
   const d = new Date(); d.setDate(d.getDate() + offset);
-  return d.toISOString().slice(0, 10);
+  return isoLocal(d);
+}
+function diasEntre(isoA, isoB) { // isoB - isoA em dias
+  return Math.round((new Date(isoB + "T12:00:00") - new Date(isoA + "T12:00:00")) / 864e5);
 }
 function fmtData(iso) {
   const d = new Date(iso + "T12:00:00");
@@ -24,7 +32,7 @@ function fmtDataCurta(iso) {
 }
 function addDias(iso, n) {
   const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return isoLocal(d);
 }
 function horaFim(hora, durMin) {
   const [h, m] = hora.split(":").map(Number);
@@ -78,6 +86,7 @@ function seed() {
     { id: uid(), clienteId: "c1", profissionalId: "p3", servicoId: "s6", data: amanha, hora: "11:00", status: "agendado", origem: "balcao", pagamento: "" },
     { id: uid(), clienteId: "c2", profissionalId: "p1", servicoId: "s2", data: ontem, hora: "10:00", status: "concluido", origem: "balcao", pagamento: "Pix" },
     { id: uid(), clienteId: "c4", profissionalId: "p3", servicoId: "s6", data: ontem, hora: "14:00", status: "faltou", origem: "balcao", pagamento: "" },
+    { id: uid(), clienteId: "c7", profissionalId: "p2", servicoId: "s4", data: hojeISO(-9), hora: "16:00", status: "concluido", origem: "balcao", pagamento: "Fiado" },
   ];
   const caixaDe = (a) => {
     const s = serv.find(x => x.id === a.servicoId), p = prof.find(x => x.id === a.profissionalId);
@@ -88,13 +97,18 @@ function seed() {
       agendamentoId: a.id, profissionalId: p.id,
       comissaoValor: +(s.preco * p.comissao / 100).toFixed(2), comissaoPaga: false,
       clienteId: c.id, recebido: a.pagamento !== "Fiado",
+      tentativas: [], promessa: "",
     };
   };
   const caixa = ag.filter(a => a.status === "concluido").map(caixaDe);
+  // fiado antigo de exemplo: já cobrado uma vez e com promessa vencida ontem
+  const fiadoAntigo = caixa.find(e => e.clienteId === "c7" && !e.recebido);
+  if (fiadoAntigo) { fiadoAntigo.tentativas = [hojeISO(-3)]; fiadoAntigo.promessa = hojeISO(-1); }
   caixa.push({ id: uid(), data: hoje, tipo: "saida", descricao: "Produtos (shampoo e tintura)", valor: 96.5, forma: "Pix", agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true });
   return {
     negocio: { nome: "Salão Bela Vista", ramo: "Salão de beleza" },
     profissionais: prof, servicos: serv, clientes: cli, agendamentos: ag, caixa,
+    adiados: {}, fase1Exemplo: true,
   };
 }
 
@@ -102,6 +116,23 @@ let db;
 try { db = JSON.parse(localStorage.getItem(LS_KEY)) || seed(); }
 catch { db = seed(); }
 function salvar() { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+/* Fase 1 (v22): campos novos sem apagar nada do que já estava salvo. */
+db.adiados = db.adiados || {};
+db.caixa.forEach(e => { e.tentativas = e.tentativas || []; if (e.promessa === undefined) e.promessa = ""; });
+db.agendamentos.forEach(a => { a.tentativas = a.tentativas || []; });
+if (!db.fase1Exemplo && db.negocio && db.negocio.nome === "Salão Bela Vista") {
+  // demonstração antiga guardada no aparelho: entra o fiado antigo de exemplo
+  // para a fila "Hoje precisa de você" mostrar a cobrança com promessa vencida
+  const cli7 = db.clientes.find(c => c.nome === "Thiago Santos");
+  const prof2 = db.profissionais.find(p => p.nome === "Bruno");
+  const serv4 = db.servicos.find(x => x.nome === "Corte masculino");
+  if (cli7 && prof2 && serv4 && !db.caixa.some(e => e.clienteId === cli7.id && !e.recebido)) {
+    const agId = uid(), dataFiado = hojeISO(-9);
+    db.agendamentos.push({ id: agId, clienteId: cli7.id, profissionalId: prof2.id, servicoId: serv4.id, data: dataFiado, hora: "16:00", status: "concluido", origem: "balcao", pagamento: "Fiado", tentativas: [] });
+    db.caixa.push({ id: uid(), data: dataFiado, tipo: "entrada", descricao: serv4.nome + " — " + cli7.nome, valor: serv4.preco, forma: "Fiado", agendamentoId: agId, profissionalId: prof2.id, comissaoValor: +(serv4.preco * prof2.comissao / 100).toFixed(2), comissaoPaga: false, clienteId: cli7.id, recebido: false, tentativas: [hojeISO(-3)], promessa: hojeISO(-1) });
+  }
+  db.fase1Exemplo = true;
+}
 salvar();
 
 const profDe = id => db.profissionais.find(p => p.id === id) || { nome: "—", cor: "#999", comissao: 0 };
@@ -177,6 +208,7 @@ function telaAgenda() {
       <span>${ativos.length} atendimento(s) por fazer</span></div>
       <button class="nav" onclick="mudarData(1)" aria-label="Próximo dia">›</button>
     </div>
+    ${dataAgenda === hojeISO() ? filaHojeHtml() : ""}
     <div class="summary">
       <div class="box"><span>Agendados</span><b>${doDia.filter(a => a.status !== "faltou").length}</b></div>
       <div class="box"><span>Concluídos</span><b>${doDia.filter(a => a.status === "concluido").length}</b></div>
@@ -202,7 +234,7 @@ function cardAgendamento(a) {
       ${c.faltas >= 2 && aberto ? `<div class="small" style="color:var(--red);font-weight:600;margin-top:4px">⚠ Já faltou ${c.faltas} vezes — considere pedir sinal.</div>` : ""}
       ${aberto ? `<div class="actions">
         <button class="btn primary" onclick="concluir('${a.id}')">✓ Concluir</button>
-        <a class="btn btn-wa" style="text-decoration:none" target="_blank" rel="noopener" href="${waLink(c.telefone, lembrete)}">WhatsApp</a>
+        <a class="btn btn-wa" style="text-decoration:none" target="_blank" rel="noopener" onclick="registrarTentativaSilenciosa('ag','${a.id}')" href="${waLink(c.telefone, lembrete)}">WhatsApp</a>
         ${a.status === "agendado" ? `<button class="btn" onclick="mudarStatus('${a.id}','confirmado')">Confirmar</button>` : ""}
         <button class="btn ghost" onclick="menuAgendamento('${a.id}')">Mais</button>
       </div>
@@ -318,11 +350,11 @@ window.confirmarConclusao = () => {
     descricao: s.nome + " — " + c.nome, valor, forma: concluirForma,
     agendamentoId: a.id, profissionalId: p.id,
     comissaoValor: +(valor * p.comissao / 100).toFixed(2), comissaoPaga: false,
-    clienteId: c.id, recebido: concluirForma !== "Fiado",
+    clienteId: c.id, recebido: concluirForma !== "Fiado", tentativas: [], promessa: "",
   });
   salvar(); fecharModal(); render();
   toast(concluirForma === "Fiado"
-    ? `Lançado como fiado — fica em Caixa › A receber`
+    ? `Lançado como fiado — fica em Caixa › A receber. Próxima ação: se não pagar em 3 dias, entra na fila "Hoje precisa de você".`
     : `✓ ${BRL(valor)} no caixa • comissão de ${p.nome}: ${BRL(valor * p.comissao / 100)}`);
 };
 
@@ -352,11 +384,12 @@ function desenharNovoAgendamento() {
   abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
     <h2>${na.editandoId ? "Editar agendamento" : "Novo agendamento"}</h2><p class="sub">Escolha cliente, serviço, profissional e horário.</p>
     <div class="field"><label>Cliente</label>
-      <select id="na-cliente" onchange="na.clienteId=this.value">
+      <select id="na-cliente" onchange="escolherClienteAgendamento(this.value)">
         <option value="">— cliente novo (preencher abaixo) —</option>
         ${db.clientes.slice().sort((x, y) => x.nome.localeCompare(y.nome))
           .map(c => `<option value="${c.id}" ${na.clienteId === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}
-      </select></div>
+      </select>
+      ${na.sugerido ? '<div class="hint">Serviço e profissional preenchidos pelo último atendimento deste cliente — pode trocar.</div>' : ""}</div>
     <div class="grid2">
       <div class="field"><label>Nome (se novo)</label><input id="na-nome" placeholder="Nome do cliente" value="${esc(na.nome || "")}"></div>
       <div class="field"><label>WhatsApp (se novo)</label><input id="na-tel" inputmode="tel" placeholder="(11) 9...." value="${esc(na.tel || "")}"></div>
@@ -381,13 +414,32 @@ function desenharNovoAgendamento() {
     <button class="btn primary block" onclick="salvarAgendamento()">${na.editandoId ? "Salvar alterações" : "Agendar"} ${na.hora ? "às " + na.hora : ""}</button>`);
 }
 window.desenharNovoAgendamento = desenharNovoAgendamento;
+window.escolherClienteAgendamento = clienteId => {
+  na.clienteId = clienteId; na.sugerido = false;
+  if (clienteId) {
+    const ultimo = db.agendamentos.filter(a => a.clienteId === clienteId && a.status !== "cancelado")
+      .sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora))[0];
+    if (ultimo) {
+      if (db.servicos.some(x => x.id === ultimo.servicoId && x.ativo)) na.servicoId = ultimo.servicoId;
+      if (db.profissionais.some(x => x.id === ultimo.profissionalId && x.ativo)) na.profissionalId = ultimo.profissionalId;
+      na.hora = ""; na.sugerido = true;
+    }
+  }
+  desenharNovoAgendamento();
+};
 window.salvarAgendamento = () => {
-  let clienteId = $("#na-cliente").value;
+  let clienteId = $("#na-cliente").value, reconhecido = false;
   if (!clienteId) {
-    const nome = $("#na-nome").value.trim();
+    const nome = $("#na-nome").value.trim(), tel = $("#na-tel").value.trim();
     if (!nome) return toast("Escolha um cliente ou digite o nome");
-    const novo = { id: uid(), nome, telefone: $("#na-tel").value.trim(), faltas: 0, obs: "" };
-    db.clientes.push(novo); clienteId = novo.id;
+    // mesmo telefone de cliente já cadastrado = mesmo cliente (não duplica cadastro)
+    const existente = soDigitos(tel).length >= 10
+      ? db.clientes.find(c => soDigitos(c.telefone) === soDigitos(tel)) : null;
+    if (existente) { clienteId = existente.id; reconhecido = true; }
+    else {
+      const novo = { id: uid(), nome, telefone: tel, faltas: 0, obs: "" };
+      db.clientes.push(novo); clienteId = novo.id;
+    }
   }
   if (!na.hora) return toast("Escolha um horário");
   if (horarioOcupado(na.profissionalId, na.data, na.hora, servDe(na.servicoId).duracao, na.editandoId))
@@ -400,14 +452,249 @@ window.salvarAgendamento = () => {
   }
   dataAgenda = na.data;
   salvar(); fecharModal(); tela = "agenda"; render();
-  toast(na.editandoId ? `✓ Agendamento atualizado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`
-                       : `✓ Agendado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`);
+  toast((na.editandoId ? `✓ Agendamento atualizado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`
+                       : `✓ Agendado: ${cliDe(clienteId).nome.split(" ")[0]} ${fmtDataCurta(na.data)} às ${na.hora}`)
+        + (reconhecido ? " (cliente reconhecido pelo telefone — sem cadastro duplicado)" : ""));
 };
 
 /* lançamento gerado por outra ação não se edita/exclui direto no caixa:
    mostra a origem e leva à tela certa, para não quebrar caixa/comissão */
 const ehAutomatico = e => !!e.agendamentoId || e.origem === "comissao" ||
   (e.tipo === "saida" && e.descricao.startsWith("Comissão — ")); // pagamentos antigos, sem marca de origem
+
+
+/* ================= FILA "HOJE PRECISA DE VOCÊ" (Fase 1, regra, sem IA) =================
+   O sistema monta a fila sozinho das telas que já existem, sem duplicar o
+   mesmo fato: confirmar horário, fiado antigo/promessa vencida, comissão a
+   pagar (saldo total) e buraco na agenda. Cada cartão: Aprovar / Editar /
+   Ignorar (lembrar amanhã). WhatsApp é sempre manual, um a um: abrir a
+   conversa registra a tentativa, nunca conta como enviado. Dinheiro só anda
+   com confirmação manual (receber fiado / pagar comissão). */
+let destaqueFiadoId = "";
+function filaHoje() {
+  const hoje = hojeISO(), amanha = hojeISO(1);
+  Object.keys(db.adiados).forEach(k => { if (db.adiados[k] <= hoje) delete db.adiados[k]; });
+  const itens = [];
+  let aguardando = 0;
+  // confirmar horários de hoje e amanhã ainda não confirmados
+  db.agendamentos.filter(a => a.status === "agendado" && (a.data === hoje || a.data === amanha))
+    .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora))
+    .forEach(a => {
+      if ((a.tentativas || []).includes(hoje)) { aguardando++; return; }
+      const c = cliDe(a.clienteId), s = servDe(a.servicoId), p = profDe(a.profissionalId);
+      itens.push({ chave: "confirmar:" + a.id, tipo: "confirmar", id: a.id,
+        prio: a.data === hoje ? 20 : 40, rotulo: "Confirmar horário",
+        titulo: `${c.nome} — ${a.data === hoje ? "hoje" : "amanhã"} às ${a.hora}`,
+        detalhe: `${s.nome} com ${p.nome} • ${BRL(s.preco)}${c.faltas >= 2 ? " • já faltou " + c.faltas + "x, considere sinal" : ""}`,
+        proxima: "Aprovar abre a confirmação pronta no WhatsApp (você confere e envia, um a um)." });
+    });
+  // fiado antigo (3+ dias) ou promessa vencida; promessa futura/tentativa de hoje aguardam
+  db.caixa.filter(e => e.tipo === "entrada" && !e.recebido).forEach(e => {
+    const idade = diasEntre(e.data, hoje);
+    const promessaVencida = e.promessa && e.promessa <= hoje;
+    if (e.promessa && e.promessa > hoje) { aguardando++; return; }
+    if (!promessaVencida && idade < 3) return;
+    if (!promessaVencida && (e.tentativas || []).includes(hoje)) { aguardando++; return; }
+    const c = cliDe(e.clienteId);
+    itens.push({ chave: "fiado:" + e.id, tipo: "fiado", id: e.id,
+      prio: (promessaVencida ? 5 : 15) - Math.min(idade, 20) * 0.1, rotulo: "Fiado",
+      titulo: `Cobrar ${c.nome} — ${BRL(e.valor)}`,
+      detalhe: promessaVencida
+        ? `${e.descricao} • promessa de ${fmtDataCurta(e.promessa)} venceu • fiado há ${idade} dias`
+        : `${e.descricao} • fiado há ${idade} dias${e.tentativas.length ? " • cobrança preparada " + e.tentativas.length + "x" : ""}`,
+      proxima: "Aprovar abre a cobrança pronta no WhatsApp (manual, um a um) e registra tentativa/promessa." });
+  });
+  // comissão: saldo TOTAL pendente do profissional (não só o período filtrado)
+  db.profissionais.forEach(p => {
+    const dele = db.caixa.filter(e => e.profissionalId === p.id && e.recebido && !e.comissaoPaga);
+    const total = dele.reduce((t, e) => t + e.comissaoValor, 0);
+    if (total <= 0) return;
+    itens.push({ chave: "comissao:" + p.id, tipo: "comissao", id: p.id, prio: 30,
+      rotulo: "Comissão",
+      titulo: `Pagar comissão de ${p.nome} — ${BRL(total)}`,
+      detalhe: `${dele.length} atendimento(s) • saldo total pendente`,
+      proxima: "Aprovar mostra o total para você conferir e pagar; sai do caixa de hoje." });
+  });
+  // buraco na agenda: maior janela livre (hoje ainda aproveitável, senão amanhã)
+  const buraco = maiorBuraco(hoje) || maiorBuraco(amanha);
+  if (buraco) itens.push({ chave: `buraco:${buraco.profId}:${buraco.data}:${buraco.inicio}`,
+    tipo: "buraco", id: buraco.profId, prio: 50, rotulo: "Agenda", buraco,
+    titulo: `Buraco ${buraco.data === hoje ? "hoje" : "amanhã"}: ${profDe(buraco.profId).nome} livre ${buraco.inicio}–${buraco.fim}`,
+    detalhe: "Janela livre dá para encaixar cliente ou remarcação.",
+    proxima: "Aprovar já abre o agendamento nesse horário, preenchido." });
+  const visiveis = itens.filter(i => !(db.adiados[i.chave] > hoje))
+    .sort((a, b) => a.prio - b.prio);
+  const adiados = itens.length - visiveis.length;
+  return { itens: visiveis, adiados, aguardando };
+}
+function maiorBuraco(data) {
+  const hoje = hojeISO();
+  const agoraMin = data === hoje
+    ? new Date().getHours() * 60 + new Date().getMinutes() : 0;
+  const janelas = [[8 * 60, 12 * 60], [13 * 60, 18 * 60 + 30]];
+  const minHora = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  let melhor = null;
+  db.profissionais.filter(p => p.ativo).forEach(p => {
+    const ocupados = db.agendamentos
+      .filter(a => a.profissionalId === p.id && a.data === data && !["cancelado", "faltou"].includes(a.status))
+      .map(a => { const [h, m] = a.hora.split(":").map(Number); const ini = h * 60 + m; return [ini, ini + servDe(a.servicoId).duracao]; })
+      .sort((a, b) => a[0] - b[0]);
+    janelas.forEach(([jIni, jFim]) => {
+      let cursor = Math.max(jIni, agoraMin);
+      ocupados.concat([[jFim, jFim]]).forEach(([oIni, oFim]) => {
+        if (oIni > cursor && oIni - cursor >= 60) {
+          // início encaixável nos horários de 30 em 30 min da agenda
+          const inicioSlot = Math.ceil(cursor / 30) * 30;
+          if (oIni - inicioSlot >= 45 && (!melhor || oIni - inicioSlot > melhor.tamanho))
+            melhor = { profId: p.id, data, inicio: minHora(inicioSlot), fim: minHora(Math.min(oIni, jFim)), tamanho: oIni - inicioSlot };
+        }
+        cursor = Math.max(cursor, oFim);
+      });
+    });
+  });
+  return melhor;
+}
+function cartaoFila(i) {
+  return `<div class="fila-item">
+    <div class="row"><span class="badge b-fila">${i.rotulo}</span><b class="grow">${esc(i.titulo)}</b></div>
+    <div class="small muted" style="margin-top:4px">${esc(i.detalhe)}</div>
+    <div class="small fila-proxima">Próxima ação: ${esc(i.proxima)}</div>
+    <div class="fila-actions">
+      <button class="btn primary" onclick="filaAprovar('${i.chave}')">Aprovar</button>
+      <button class="btn" onclick="filaEditar('${i.chave}')">Editar</button>
+      <button class="btn ghost" onclick="filaIgnorar('${i.chave}')">Ignorar</button>
+    </div></div>`;
+}
+function filaHojeHtml() {
+  const { itens, adiados, aguardando } = filaHoje();
+  // essenciais primeiro sem esconder tipo nenhum: um cartão de cada tipo
+  // entra nos 5 principais (o buraco não some atrás de 3 comissões)
+  const principais = [], vistos = new Set();
+  itens.forEach(i => { if (principais.length < 5 && !vistos.has(i.tipo)) { principais.push(i); vistos.add(i.tipo); } });
+  itens.forEach(i => { if (principais.length < 5 && !principais.includes(i)) principais.push(i); });
+  principais.sort((a, b) => a.prio - b.prio);
+  const resto = itens.filter(i => !principais.includes(i));
+  return `<div class="card fila">
+    <div class="row"><b class="grow" style="font-size:16px">Hoje precisa de você</b>
+      <span class="badge ${itens.length ? "b-fiado" : "b-confirmado"}">${itens.length ? itens.length + " decisão(ões)" : "tudo conferido ✓"}</span></div>
+    <div class="fila-atalhos">
+      <button class="btn small" onclick="novoAgendamento()">+ Agendar</button>
+      <button class="btn small" onclick="irPara('caixa')">Caixa / fiado</button>
+      <button class="btn small" onclick="irPara('comissoes')">Comissões</button>
+    </div>
+    ${itens.length ? principais.map(cartaoFila).join("") : '<p class="small muted" style="margin:8px 0 0">Nada esperando decisão agora. A fila monta sozinha quando houver horário para confirmar, fiado antigo, comissão ou buraco na agenda.</p>'}
+    ${resto.length ? `<details class="more"><summary>ver detalhes (${resto.length} decisão(ões) a mais)</summary>${resto.map(cartaoFila).join("")}</details>` : ""}
+    ${aguardando ? `<p class="small muted" style="margin:10px 0 0">${aguardando} aguardando resposta/promessa — não cobro de novo hoje.</p>` : ""}
+    ${adiados ? `<p class="small muted" style="margin:6px 0 0">${adiados} ignorado(s) por hoje, lembro amanhã. <button class="linklike" onclick="filaMostrarAdiados()">Mostrar de novo</button></p>` : ""}
+  </div>`;
+}
+window.filaIgnorar = chave => {
+  db.adiados[chave] = hojeISO(1); salvar(); render();
+  toast("Ignorado por hoje — o cartão volta amanhã.");
+};
+window.filaMostrarAdiados = () => { db.adiados = {}; salvar(); render(); };
+window.registrarTentativaSilenciosa = (tipo, id) => {
+  const rec = tipo === "ag" ? db.agendamentos.find(a => a.id === id) : db.caixa.find(e => e.id === id);
+  if (rec && !(rec.tentativas || []).includes(hojeISO())) { rec.tentativas = [...(rec.tentativas || []), hojeISO()]; salvar(); }
+};
+function itemDaFila(chave) { return filaHoje().itens.find(i => i.chave === chave); }
+window.filaEditar = chave => {
+  const i = itemDaFila(chave); if (!i) return render();
+  if (i.tipo === "confirmar") return editarAgendamento(i.id);
+  if (i.tipo === "fiado") {
+    const e = db.caixa.find(x => x.id === i.id);
+    destaqueFiadoId = i.id; dataCaixa = hojeISO(); tela = "caixa"; render();
+    setTimeout(() => document.getElementById("fiado-" + i.id)?.scrollIntoView({ block: "center" }), 60);
+    return;
+  }
+  if (i.tipo === "comissao") return irPara("comissoes");
+  if (i.tipo === "buraco") return verNaAgenda(i.buraco.data);
+};
+window.filaAprovar = chave => {
+  const i = itemDaFila(chave); if (!i) return render();
+  if (i.tipo === "buraco") {
+    na = { editandoId: "", clienteId: "", profissionalId: i.buraco.profId,
+      servicoId: db.servicos.find(s => s.ativo)?.id || "", data: i.buraco.data,
+      hora: i.buraco.inicio, nome: "", tel: "" };
+    return desenharNovoAgendamento();
+  }
+  if (i.tipo === "confirmar") {
+    const a = db.agendamentos.find(x => x.id === i.id);
+    const c = cliDe(a.clienteId), s = servDe(a.servicoId), p = profDe(a.profissionalId);
+    const texto = `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. Confirmando seu horário: ${s.nome} ${a.data === hojeISO() ? "hoje" : "amanhã"} às ${a.hora} com ${p.nome}. Podemos confirmar?`;
+    abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
+      <h2>Confirmar horário</h2><p class="sub">${esc(c.nome)} • ${esc(s.nome)} ${a.data === hojeISO() ? "hoje" : "amanhã"} às ${a.hora}</p>
+      <div class="field"><label>Mensagem pronta (pode editar)</label>
+        <textarea id="fila-texto" oninput="atualizarWaFila('${c.telefone}')">${esc(texto)}</textarea>
+        <div class="hint">Abrir o WhatsApp não envia nada: você confere e envia, um a um. A tentativa fica registrada e o cartão só volta amanhã se não houver resposta.</div></div>
+      <a id="fila-wa" class="btn btn-wa block" style="text-decoration:none;margin-bottom:10px" target="_blank" rel="noopener"
+        onclick="registrarTentativaFila('ag','${a.id}')" href="${waLink(c.telefone, texto)}">Abrir WhatsApp (envio manual)</a>
+      <button class="btn primary block" onclick="mudarStatus('${a.id}','confirmado');fecharModal()">Cliente respondeu — confirmar horário</button>`);
+    return;
+  }
+  if (i.tipo === "fiado") {
+    const e = db.caixa.find(x => x.id === i.id);
+    const c = cliDe(e.clienteId), idade = diasEntre(e.data, hojeISO());
+    const texto = e.promessa && e.promessa <= hojeISO()
+      ? `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. Você tinha combinado de pagar ${BRL(e.valor)} (${e.descricao.split(" — ")[0]}) até ${fmtDataCurta(e.promessa)} e ainda consta em aberto aqui. Consegue regularizar hoje no Pix? Se já pagou, me avisa que confiro. Obrigado!`
+      : idade >= 15
+      ? `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. O valor de ${BRL(e.valor)} (${e.descricao.split(" — ")[0]}, dia ${fmtDataCurta(e.data)}) segue em aberto. Consegue pagar hoje no Pix ou me dizer uma data certa? Obrigado!`
+      : `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. Passando para lembrar do valor em aberto de ${BRL(e.valor)} (${e.descricao.split(" — ")[0]}, dia ${fmtDataCurta(e.data)}). Quando puder, pode pagar no Pix. Obrigado!`;
+    abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
+      <h2>Cobrar fiado</h2><p class="sub">${esc(c.nome)} • ${BRL(e.valor)} • há ${idade} dias${e.tentativas.length ? " • cobrança preparada " + e.tentativas.length + "x" : ""}</p>
+      <div class="field"><label>Mensagem pronta (pode editar)</label>
+        <textarea id="fila-texto" oninput="atualizarWaFila('${c.telefone}')">${esc(texto)}</textarea>
+        <div class="hint">Envio manual, um a um, no seu WhatsApp. Abrir registra a tentativa — não marca como enviado nem como pago.</div></div>
+      <a id="fila-wa" class="btn btn-wa block" style="text-decoration:none;margin-bottom:12px" target="_blank" rel="noopener"
+        onclick="registrarTentativaFila('fiado','${e.id}')" href="${waLink(c.telefone, texto)}">Abrir WhatsApp (envio manual)</a>
+      <div class="field"><label>Cliente prometeu pagar em</label>
+        <div class="row" style="gap:10px"><input type="date" id="fila-promessa" min="${hojeISO(1)}" value="${hojeISO(3)}" style="flex:1">
+        <button class="btn navy" onclick="salvarPromessaFiado('${e.id}')">Salvar promessa</button></div>
+        <div class="hint">Com promessa salva, o cartão some até a data — e volta se vencer sem pagamento.</div></div>
+      <button class="btn primary block" onclick="receberFiado('${e.id}')">Cliente pagou — registrar recebimento</button>`);
+    return;
+  }
+  if (i.tipo === "comissao") {
+    const p = profDe(i.id);
+    const dele = db.caixa.filter(e => e.profissionalId === p.id && e.recebido && !e.comissaoPaga);
+    const total = dele.reduce((t, e) => t + e.comissaoValor, 0);
+    abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
+      <h2>Pagar comissão</h2>
+      <p class="sub">${esc(p.nome)} • saldo total pendente: <b>${BRL(total)}</b> (${dele.length} atendimento(s), não só o período)</p>
+      <div class="field"><label>Forma de pagamento</label>
+        <select id="fila-comissao-forma">${["Pix", "Dinheiro", "Cartão"].map(f => `<option>${f}</option>`).join("")}</select>
+        <div class="hint">Sai do caixa de hoje como despesa e as comissões ficam marcadas como pagas. Depois de pago, esses atendimentos não podem mais ser excluídos/estornados.</div></div>
+      <button class="btn primary block" onclick="pagarComissaoTotal('${p.id}')">Pagar ${BRL(total)} agora</button>
+      <button class="btn block" style="margin-top:10px" onclick="fecharModal();irPara('comissoes')">Ver detalhe em Comissões</button>`);
+  }
+};
+window.atualizarWaFila = telefone => {
+  const a = $("#fila-wa"); if (a) a.href = waLink(telefone, $("#fila-texto").value);
+};
+window.registrarTentativaFila = (tipo, id) => {
+  registrarTentativaSilenciosa(tipo, id);
+  setTimeout(() => { fecharModal(); render();
+    toast("Tentativa registrada — aguardando resposta. Se não responder, o cartão volta amanhã."); }, 80);
+};
+window.salvarPromessaFiado = id => {
+  const e = db.caixa.find(x => x.id === id), data = $("#fila-promessa").value;
+  if (!e || !data) return toast("Escolha a data combinada");
+  if (data <= hojeISO()) return toast("A promessa precisa ser uma data futura — se é para hoje, cobre agora");
+  e.promessa = data; salvar(); fecharModal(); render();
+  toast(`Promessa registrada para ${fmtDataCurta(data)}. Próxima ação: cobrar nessa data se não pagar.`);
+};
+window.pagarComissaoTotal = profId => {
+  const p = profDe(profId), forma = $("#fila-comissao-forma")?.value || "Pix";
+  const dele = db.caixa.filter(e => e.profissionalId === profId && e.recebido && !e.comissaoPaga);
+  const total = dele.reduce((t, e) => t + e.comissaoValor, 0);
+  if (total <= 0) return fecharModal(), render();
+  dele.forEach(e => e.comissaoPaga = true);
+  db.caixa.push({ id: uid(), data: hojeISO(), tipo: "saida", descricao: "Comissão — " + p.nome,
+    valor: +total.toFixed(2), forma, agendamentoId: "", profissionalId: "", comissaoValor: 0,
+    comissaoPaga: true, clienteId: "", recebido: true, origem: "comissao", tentativas: [], promessa: "" });
+  salvar(); fecharModal(); render();
+  toast(`✓ ${BRL(total)} de comissão pago para ${p.nome.split(" ")[0]} (${forma}) — saiu do caixa de hoje`);
+};
 
 /* ================= CAIXA ================= */
 function telaCaixa() {
@@ -439,12 +726,14 @@ function telaCaixa() {
       <div class="card">${aReceber.map(e => {
         const c = cliDe(e.clienteId);
         const msg = `Olá, ${c.nome.split(" ")[0]}! Aqui é do ${db.negocio.nome}. Passando para lembrar do valor em aberto de ${BRL(e.valor)} (${e.descricao.split(" — ")[0]}, dia ${fmtDataCurta(e.data)}). Quando puder, pode pagar no Pix. Obrigado!`;
-        return `<div class="list-item"><div class="grow">
+        return `<div class="list-item ${destaqueFiadoId === e.id ? "destaque" : ""}" id="fiado-${e.id}"><div class="grow">
             <div class="bold">${esc(c.nome)} <span class="badge b-fiado">fiado</span></div>
+            ${e.promessa ? `<div class="small" style="color:var(--amber);font-weight:700">Promessa de pagamento: ${fmtDataCurta(e.promessa)}${e.promessa <= hojeISO() ? " (vencida)" : ""}</div>` : ""}
+            ${e.tentativas && e.tentativas.length ? `<div class="small muted">Cobrança preparada ${e.tentativas.length}x • última em ${fmtDataCurta(e.tentativas[e.tentativas.length - 1])} (envio manual no WhatsApp)</div>` : ""}
             <div class="small muted">${esc(e.descricao)} • ${fmtDataCurta(e.data)} • veio do atendimento concluído</div></div>
           <b class="money">${BRL(e.valor)}</b>
           <div class="item-actions">
-            <a class="btn btn-wa small" style="text-decoration:none" target="_blank" rel="noopener" href="${waLink(c.telefone, msg)}">Cobrar</a>
+            <a class="btn btn-wa small" style="text-decoration:none" target="_blank" rel="noopener" onclick="registrarTentativaSilenciosa('fiado','${e.id}')" href="${waLink(c.telefone, msg)}">Cobrar</a>
             <button class="btn small" onclick="receberFiado('${e.id}')">Recebi</button>
             ${e.agendamentoId ? `<button class="btn small ghost" onclick="verNaAgenda('${e.data}')">Ver agendamento</button>` : ""}
           </div>
