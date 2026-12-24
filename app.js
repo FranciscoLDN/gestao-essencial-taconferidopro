@@ -181,8 +181,6 @@ function render() {
       <button class="btn-link-agenda" onclick="abrirLinkAgendamento()">Link do cliente</button>
     </header>
     <main><div class="demo-banner" role="note"><span><b>Demonstração</b> com dados de exemplo, só neste aparelho e sem login. No plano pago (R$ 79/mês, sem IA): login da equipe e dados na nuvem. Quer inteligência artificial? É o Gestão Pro, com Analisar IA PRO incluída.</span><a class="demo-banner-btn" href="https://wa.me/5511952316451?text=Ol%C3%A1%21%20Vi%20a%20demonstra%C3%A7%C3%A3o%20do%20Gest%C3%A3o%20Essencial%20e%20quero%20assinar%20o%20plano%20pago." target="_blank" rel="noopener">Assinar no WhatsApp</a><a class="demo-banner-btn" href="mailto:contato@taconferidopro.com.br">contato@taconferidopro.com.br</a></div>${telas[tela]()}</main>
-    ${tela === "agenda" ? `<button class="fab" onclick="novoAgendamento()">+ Agendar</button>` : ""}
-    ${tela === "clientes" ? `<button class="fab" onclick="novoCliente()">+ Cliente</button>` : ""}
     <nav class="bottomnav">
       ${[["agenda", "Agenda"], ["caixa", "Caixa"], ["clientes", "Clientes"], ["comissoes", "Comissões"], ["relatorios", "Relatórios"], ["ajustes", "Ajustes"]]
         .map(([id, nome]) => `<button class="${tela === id ? "active" : ""}" onclick="irPara('${id}')">${ICONS[id]}${nome}</button>`).join("")}
@@ -208,6 +206,7 @@ function telaAgenda() {
       <span>${ativos.length} atendimento(s) por fazer</span></div>
       <button class="nav" onclick="mudarData(1)" aria-label="Próximo dia">›</button>
     </div>
+    <div class="acao-topo"><button class="btn primary" onclick="novoAgendamento()">+ Agendar</button></div>
     ${dataAgenda === hojeISO() ? filaHojeHtml() : ""}
     <div class="summary">
       <div class="box"><span>Agendados</span><b>${doDia.filter(a => a.status !== "faltou").length}</b></div>
@@ -578,7 +577,6 @@ function filaHojeHtml() {
     <div class="row"><b class="grow" style="font-size:16px">Hoje precisa de você</b>
       <span class="badge ${itens.length ? "b-fiado" : "b-confirmado"}">${itens.length ? itens.length + " decisão(ões)" : "tudo conferido ✓"}</span></div>
     <div class="fila-atalhos">
-      <button class="btn small" onclick="novoAgendamento()">+ Agendar</button>
       <button class="btn small" onclick="irPara('caixa')">Caixa / fiado</button>
       <button class="btn small" onclick="irPara('comissoes')">Comissões</button>
     </div>
@@ -831,7 +829,7 @@ function telaClientes() {
   const q = buscaCliente.toLowerCase();
   const lista = db.clientes.filter(c => c.nome.toLowerCase().includes(q)).sort((a, b) => a.nome.localeCompare(b.nome));
   return `
-    <h1 class="page">Clientes</h1><p class="sub">${db.clientes.length} cadastrado(s) • faltas ficam registradas</p>
+    <div class="row"><div class="grow"><h1 class="page">Clientes</h1><p class="sub">${db.clientes.length} cadastrado(s) • faltas ficam registradas</p></div><button class="btn primary" onclick="novoCliente()">+ Cliente</button></div>
     <input class="search" placeholder="Buscar pelo nome…" value="${esc(buscaCliente)}"
       oninput="buscaCliente=this.value;render();const i=document.querySelector('.search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
     <div class="card">${lista.length ? lista.map(c => {
