@@ -118,3 +118,8 @@ caixa → comissões e o link do cliente.
 - Cliente reconhecido pelo telefone no balcão (não duplica cadastro) e serviço/profissional preenchidos pelo último atendimento, editáveis.
 - Continua **sem IA** (nenhum botão ou pergunta de IA) e R$ 79/mês. Cache `gestao-essencial-v22-fase1-hoje`.
 - Teto da demonstração: dados só neste aparelho; a fila só roda com o sistema aberto. Link do cliente e sincronização são da versão em nuvem.
+
+## Correção auditoria 2026-12-25 (v24) — rótulos coerentes e data dd/mm/aaaa
+- Definição única em Relatórios, Comissões, PDF e CSV: "atendimentos concluídos" = todos os feitos no período, inclusive fiado; "atendimentos recebidos" = só os pagos, e é neles que a comissão conta; fiado em aberto fica sem comissão até o cliente pagar. Relatórios mostra a quebra (concluídos — recebidos, em fiado aberto) e Comissões reconcilia o período, sem o mesmo rótulo para contas diferentes.
+- Campo de data sempre dd/mm/aaaa na tela (novo agendamento, promessa de fiado, lançamento manual, período personalizado do relatório): campo texto com máscara e validação, porque o campo nativo segue o idioma do navegador (12/25/2026 em inglês). Exportações já saíam dd/mm/aaaa e continuam batendo com a tela.
+- Continua **sem IA** e R$ 79/mês. Cache `gestao-essencial-v24-rotulos-datas-br`.

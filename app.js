@@ -26,6 +26,25 @@ function fmtData(iso) {
   const d = new Date(iso + "T12:00:00");
   return d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 }
+/* Data sempre dd/mm/aaaa na tela (auditoria 25/12): o campo de data nativo
+   mostra no formato do idioma do navegador (12/25/2026 em inglês), então o
+   campo é texto com máscara; por dentro continua ISO (aaaa-mm-dd). */
+const fmtDataBR = iso => iso ? iso.split("-").reverse().join("/") : "";
+function parseDataBR(txt) {
+  const m = String(txt || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return "";
+  const dia = +m[1], mes = +m[2], ano = +m[3];
+  const d = new Date(ano, mes - 1, dia);
+  if (d.getFullYear() !== ano || d.getMonth() !== mes - 1 || d.getDate() !== dia) return "";
+  return isoLocal(d);
+}
+window.mascaraDataBR = el => {
+  const dig = el.value.replace(/\D/g, "").slice(0, 8);
+  el.value = dig.length > 4 ? dig.slice(0, 2) + "/" + dig.slice(2, 4) + "/" + dig.slice(4)
+    : dig.length > 2 ? dig.slice(0, 2) + "/" + dig.slice(2) : dig;
+};
+const campoDataBR = (iso, attrs = "") =>
+  `<input type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" value="${fmtDataBR(iso)}" oninput="mascaraDataBR(this)" ${attrs}>`;
 function fmtDataCurta(iso) {
   const d = new Date(iso + "T12:00:00");
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -404,7 +423,7 @@ function desenharNovoAgendamento() {
           <b><span class="dot" style="background:${p.cor};display:inline-block;vertical-align:-1px;margin-right:6px"></span>${esc(p.nome)}</b>
           <span>${esc(p.funcao)}${p.ativo ? "" : " — inativo"}</span></button>`).join("")}</div></div>
     <div class="field"><label>Dia</label>
-      <input type="date" value="${na.data}" onchange="na.data=this.value;na.hora='';desenharNovoAgendamento()"></div>
+      ${campoDataBR(na.data, `onchange="const iso=parseDataBR(this.value);if(!iso){toast('Data inválida — use dd/mm/aaaa');this.value=fmtDataBR(na.data);return;}na.data=iso;na.hora='';desenharNovoAgendamento()"`)}</div>
     <div class="field"><label>Horário livre</label>
       <div class="slots">${HORARIOS.map(h => {
         const ocupado = horarioOcupado(na.profissionalId, na.data, h, s.duracao, na.editandoId);
@@ -646,7 +665,7 @@ window.filaAprovar = chave => {
       <a id="fila-wa" class="btn btn-wa block" style="text-decoration:none;margin-bottom:12px" target="_blank" rel="noopener"
         onclick="registrarTentativaFila('fiado','${e.id}')" href="${waLink(c.telefone, texto)}">Abrir WhatsApp (envio manual)</a>
       <div class="field"><label>Cliente prometeu pagar em</label>
-        <div class="row" style="gap:10px"><input type="date" id="fila-promessa" min="${hojeISO(1)}" value="${hojeISO(3)}" style="flex:1">
+        <div class="row" style="gap:10px">${campoDataBR(hojeISO(3), 'id="fila-promessa" style="flex:1"')}
         <button class="btn navy" onclick="salvarPromessaFiado('${e.id}')">Salvar promessa</button></div>
         <div class="hint">Com promessa salva, o cartão some até a data — e volta se vencer sem pagamento.</div></div>
       <button class="btn primary block" onclick="receberFiado('${e.id}')">Cliente pagou — registrar recebimento</button>`);
@@ -658,7 +677,7 @@ window.filaAprovar = chave => {
     const total = dele.reduce((t, e) => t + e.comissaoValor, 0);
     abrirModal(`<button class="close" onclick="fecharModal()">✕</button>
       <h2>Pagar comissão</h2>
-      <p class="sub">${esc(p.nome)} • saldo total pendente: <b>${BRL(total)}</b> (${dele.length} atendimento(s), não só o período)</p>
+      <p class="sub">${esc(p.nome)} • saldo total pendente: <b>${BRL(total)}</b> (${dele.length} atendimento(s) recebido(s), não só o período)</p>
       <div class="field"><label>Forma de pagamento</label>
         <select id="fila-comissao-forma">${["Pix", "Dinheiro", "Cartão"].map(f => `<option>${f}</option>`).join("")}</select>
         <div class="hint">Sai do caixa de hoje como despesa e as comissões ficam marcadas como pagas. Depois de pago, esses atendimentos não podem mais ser excluídos/estornados.</div></div>
@@ -675,8 +694,8 @@ window.registrarTentativaFila = (tipo, id) => {
     toast("Tentativa registrada — aguardando resposta. Se não responder, o cartão volta amanhã."); }, 80);
 };
 window.salvarPromessaFiado = id => {
-  const e = db.caixa.find(x => x.id === id), data = $("#fila-promessa").value;
-  if (!e || !data) return toast("Escolha a data combinada");
+  const e = db.caixa.find(x => x.id === id), data = parseDataBR($("#fila-promessa").value);
+  if (!e || !data) return toast("Data inválida — use dd/mm/aaaa");
   if (data <= hojeISO()) return toast("A promessa precisa ser uma data futura — se é para hoje, cobre agora");
   e.promessa = data; salvar(); fecharModal(); render();
   toast(`Promessa registrada para ${fmtDataCurta(data)}. Próxima ação: cobrar nessa data se não pagar.`);
@@ -811,13 +830,14 @@ function desenharLancamento(e) {
       <div class="field"><label>Valor (R$)</label><input id="lm-valor" type="number" inputmode="decimal" step="0.01" min="0" value="${e ? e.valor.toFixed(2) : ""}"></div>
       <div class="field"><label>Forma</label><select id="lm-forma">${["Pix", "Cartão", "Dinheiro"].map(f => `<option ${e && e.forma === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
     </div>
-    <div class="field"><label>Data</label><input id="lm-data" type="date" value="${e ? e.data : dataCaixa}"></div>
+    <div class="field"><label>Data</label>${campoDataBR(e ? e.data : dataCaixa, 'id="lm-data"')}</div>
     <button class="btn primary block" onclick="salvarLancamento()">${e ? "Salvar alterações" : "Lançar no caixa"}</button>
     ${e ? `<button class="btn danger block" style="margin-top:10px" onclick="if(excluirLancamento('${e.id}'))fecharModal()">Excluir lançamento</button>` : ""}`);
 }
 window.salvarLancamento = () => {
-  const desc = $("#lm-desc").value.trim(), valor = parseFloat($("#lm-valor").value) || 0, data = $("#lm-data").value || dataCaixa;
+  const desc = $("#lm-desc").value.trim(), valor = parseFloat($("#lm-valor").value) || 0, data = parseDataBR($("#lm-data").value);
   if (!desc || valor <= 0) return toast("Preencha descrição e valor");
+  if (!data) return toast("Data inválida — use dd/mm/aaaa");
   if (lancEditId) Object.assign(db.caixa.find(x => x.id === lancEditId), { descricao: desc, valor, forma: $("#lm-forma").value, data });
   else db.caixa.push({ id: uid(), data, tipo: lancTipo, descricao: desc, valor, forma: $("#lm-forma").value, agendamentoId: "", profissionalId: "", comissaoValor: 0, comissaoPaga: true, clienteId: "", recebido: true });
   dataCaixa = data;
@@ -915,15 +935,18 @@ function inicioPeriodo() {
 function telaComissoes() {
   const ini = inicioPeriodo();
   const lanc = db.caixa.filter(e => e.profissionalId && e.recebido && e.data >= ini);
+  const concluidosPeriodo = db.agendamentos.filter(a => a.status === "concluido" && a.data >= ini).length;
+  const fiadoPeriodo = db.caixa.filter(e => e.profissionalId && !e.recebido && e.data >= ini).length;
   const totalPagar = lanc.filter(e => !e.comissaoPaga).reduce((s, e) => s + e.comissaoValor, 0);
   return `
-    <h1 class="page">Comissões</h1><p class="sub">Calculadas sozinhas a cada atendimento concluído</p>
+    <h1 class="page">Comissões</h1><p class="sub">Comissão só conta quando o cliente paga — fiado em aberto fica fora até receber</p>
     <div class="chips">${[["hoje", "Hoje"], ["semana", "7 dias"], ["mes", "Este mês"]]
       .map(([id, nome]) => `<button class="chip ${periodoComissao === id ? "active" : ""}" onclick="periodoComissao='${id}';render()">${nome}</button>`).join("")}</div>
     <div class="summary" style="grid-template-columns:1fr 1fr">
       <div class="box"><span>A pagar no período</span><b class="money">${BRL(totalPagar)}</b></div>
-      <div class="box"><span>Atendimentos</span><b>${lanc.length}</b></div>
+      <div class="box"><span>Atendimentos recebidos</span><b>${lanc.length}</b></div>
     </div>
+    <p class="small muted" style="margin:-4px 0 12px">No período: ${concluidosPeriodo} atendimento(s) concluído(s) — ${lanc.length} recebido(s), com comissão${fiadoPeriodo ? `, e ${fiadoPeriodo} em fiado aberto, ainda sem comissão` : ""}. Relatórios mostra os concluídos; aqui, só os recebidos.</p>
     ${db.profissionais.filter(p => p.ativo || lanc.some(e => e.profissionalId === p.id)).map(p => {
       const dele = lanc.filter(e => e.profissionalId === p.id);
       const aPagar = dele.filter(e => !e.comissaoPaga).reduce((s, e) => s + e.comissaoValor, 0);
@@ -935,12 +958,12 @@ function telaComissoes() {
           <div class="small muted">${esc(p.funcao)} • ${p.comissao}% • faturou ${BRL(faturado)}${p.ativo ? "" : " • inativo"}</div></div>
           <div style="text-align:right"><div class="small muted">a pagar</div><b class="money" style="font-size:18px">${BRL(aPagar)}</b></div></div>
         ${pago ? `<div class="small muted" style="margin-top:6px">Já pago no período: ${BRL(pago)}</div>` : ""}
-        <details class="more"><summary>ver detalhes (${dele.length} atendimento(s))</summary>
+        <details class="more"><summary>ver detalhes (${dele.length} atendimento(s) recebido(s))</summary>
           ${dele.length ? dele.slice().reverse().map(e => `<div class="list-item">
             <div class="grow"><div>${esc(e.descricao)}</div><div class="small muted">${fmtDataCurta(e.data)} • ${esc(e.forma)}${e.comissaoPaga ? " • comissão paga" : ""} • veio do atendimento concluído</div></div>
             <span class="money">${BRL(e.valor)}</span><b class="money pos">${BRL(e.comissaoValor)}</b>
             ${e.agendamentoId ? `<div class="item-actions"><button class="btn small ghost" onclick="verNaAgenda('${e.data}')">Ver agendamento</button></div>` : ""}</div>`).join("")
-            : '<p class="muted small">Nenhum atendimento no período.</p>'}
+            : '<p class="muted small">Nenhum atendimento recebido no período.</p>'}
         </details>
         ${aPagar > 0 ? `<button class="btn navy block" style="margin-top:12px" onclick="pagarComissao('${p.id}')">Pagar ${BRL(aPagar)} para ${esc(p.nome.split(" ")[0])}</button>` : ""}
       </div>`;
@@ -963,7 +986,6 @@ window.pagarComissao = profId => {
    Excel (CSV), para os três mostrarem exatamente os mesmos números. */
 let periodoRelatorio = "mes";
 let relDe = hojeISO().slice(0, 8) + "01", relAte = hojeISO();
-const fmtDataBR = iso => iso.split("-").reverse().join("/");
 const soma = lista => lista.reduce((t, e) => t + e.valor, 0);
 
 function faixaRelatorio() {
@@ -1016,6 +1038,12 @@ function dadosRelatorio() {
       };
     });
   const totalAtendimentos = atendimentos.reduce((t, a) => t + a.valor, 0);
+  /* Mesma definição em Relatórios, Comissões, PDF e CSV (auditoria 25/12):
+     "concluídos" = todos os atendimentos feitos no período, inclusive
+     fiado; "recebidos" = só os pagos (é neles que a comissão conta);
+     fiado em aberto = concluído ainda não recebido, sem comissão ainda. */
+  const atendRecebidos = atendimentos.filter(a => a.recebido);
+  const atendFiado = atendimentos.filter(a => !a.recebido);
   const comissoes = db.profissionais.map(p => {
     const dele = lancamentos.filter(e => e.profissionalId === p.id && e.recebido);
     return {
@@ -1029,6 +1057,9 @@ function dadosRelatorio() {
     ini, fim, rotulo, lancamentos, entrou, saiu, sobrou: entrou - saiu, porForma,
     vendasAvulsasQtd: vendasAvulsas.length, vendasAvulsasValor: soma(vendasAvulsas),
     fiadoAberto, fiadoTotal: soma(fiadoAberto), despesas, atendimentos, totalAtendimentos,
+    atendRecebidosQtd: atendRecebidos.length, atendFiadoQtd: atendFiado.length,
+    valorRecebidoAtend: atendRecebidos.reduce((t, a) => t + a.valor, 0),
+    valorFiadoAtend: atendFiado.reduce((t, a) => t + a.valor, 0),
     ticketMedio: atendimentos.length ? totalAtendimentos / atendimentos.length : 0,
     faltas: db.agendamentos.filter(a => a.status === "faltou" && noPeriodo(a.data)).length,
     cancelados: db.agendamentos.filter(a => a.status === "cancelado" && noPeriodo(a.data)).length,
@@ -1047,8 +1078,8 @@ function telaRelatorios() {
     <div class="chips">${[["hoje", "Hoje"], ["semana", "7 dias"], ["mes", "Este mês"], ["personalizado", "Personalizado"]]
       .map(([id, nome]) => `<button class="chip ${periodoRelatorio === id ? "active" : ""}" onclick="periodoRelatorio='${id}';render()">${nome}</button>`).join("")}</div>
     ${periodoRelatorio === "personalizado" ? `<div class="grid2">
-      <div class="field"><label>De</label><input type="date" value="${relDe}" onchange="relDe=this.value;render()"></div>
-      <div class="field"><label>Até</label><input type="date" value="${relAte}" onchange="relAte=this.value;render()"></div>
+      <div class="field"><label>De</label>${campoDataBR(relDe, `onchange="const iso=parseDataBR(this.value);if(!iso){toast('Data inválida — use dd/mm/aaaa');this.value=fmtDataBR(relDe);return;}relDe=iso;render()"`)}</div>
+      <div class="field"><label>Até</label>${campoDataBR(relAte, `onchange="const iso=parseDataBR(this.value);if(!iso){toast('Data inválida — use dd/mm/aaaa');this.value=fmtDataBR(relAte);return;}relAte=iso;render()"`)}</div>
     </div>` : ""}
     <p class="small muted" style="margin:-4px 0 12px"><b>${esc(d.rotulo)}</b> • ${esc(db.negocio.nome)}</p>
     <div class="summary">
@@ -1069,11 +1100,11 @@ function telaRelatorios() {
         : linha("Entrou", BRL(0))}
       ${linha("Saiu (despesas e comissões pagas)", "− " + BRL(d.saiu), "neg")}
       ${linha("Sobrou (entrou − saiu)", BRL(d.sobrou), d.sobrou >= 0 ? "pos" : "neg", true)}
-      ${linha(`Atendimentos concluídos (${d.atendimentos.length})`, BRL(d.totalAtendimentos))}
-      ${d.atendimentos.length ? linha("Ticket médio por atendimento", BRL(d.ticketMedio)) : ""}
+      ${linha(`Atendimentos concluídos (${d.atendimentos.length} — ${d.atendRecebidosQtd} recebido(s), ${d.atendFiadoQtd} em fiado aberto)`, BRL(d.totalAtendimentos))}
+      ${d.atendimentos.length ? linha("Ticket médio por atendimento concluído", BRL(d.ticketMedio)) : ""}
       ${d.vendasAvulsasQtd ? linha(`Vendas/recebimentos avulsos (${d.vendasAvulsasQtd})`, BRL(d.vendasAvulsasValor)) : ""}
       ${d.faltas || d.cancelados ? `<div class="list-item"><span class="grow muted">Faltas: ${d.faltas} • Cancelados: ${d.cancelados}</span></div>` : ""}
-      <p class="small muted" style="margin:10px 0 0">“Entrou” conta no dia em que o dinheiro foi recebido: fiado só entra quando o cliente paga. Atendimento no fiado aparece na lista abaixo, mas fora do “entrou” até ser pago.</p>
+      <p class="small muted" style="margin:10px 0 0">“Atendimentos concluídos” conta todos os feitos no período, inclusive fiado. “Entrou” e a comissão só contam o recebido — por isso Comissões, que mostra só os recebidos, pode mostrar menos que os concluídos aqui no mesmo período.</p>
     </div>
 
     <div class="section-title">Quem deve (fiado em aberto) — ${BRL(d.fiadoTotal)}</div>
@@ -1094,7 +1125,7 @@ function telaRelatorios() {
 
     <div class="section-title">Atendimentos do período (${d.atendimentos.length})</div>
     <div class="card">
-      ${linha("Total em atendimentos concluídos", BRL(d.totalAtendimentos), "", true)}
+      ${linha("Total em atendimentos concluídos (recebido + fiado em aberto)", BRL(d.totalAtendimentos), "", true)}
       <details class="more"><summary>ver detalhes (${d.atendimentos.length} atendimento(s))</summary>
       ${d.atendimentos.length ? d.atendimentos.map(a => `
         <div class="list-item"><div class="grow">
@@ -1111,7 +1142,7 @@ function telaRelatorios() {
       ${d.comissoes.length ? d.comissoes.map(c => `
         <div class="list-item"><span class="dot" style="background:${c.profissional.cor};width:14px;height:14px"></span>
           <div class="grow"><div class="bold">${esc(c.profissional.nome)}</div>
-          <div class="small muted">${c.qtd} atendimento(s) • faturou ${BRL(c.faturou)} • comissão gerada ${BRL(c.gerada)}${c.paga ? " • já paga " + BRL(c.paga) : ""}</div></div>
+          <div class="small muted">${c.qtd} atendimento(s) recebido(s) • faturou ${BRL(c.faturou)} • comissão gerada ${BRL(c.gerada)}${c.paga ? " • já paga " + BRL(c.paga) : ""}</div></div>
           <div style="text-align:right"><div class="small muted">a pagar</div><b class="money">${BRL(c.aPagar)}</b></div>
         </div>`).join("") : '<div class="empty"><b>Nenhuma comissão no período</b></div>'}
       ${d.comissoes.length ? linha("Total de comissões a pagar (geradas no período)", BRL(d.comissaoAPagar), "", true) : ""}
@@ -1158,12 +1189,12 @@ window.imprimirRelatorio = () => {
       ...Object.entries(d.porForma).sort((a, b) => b[1] - a[1]).map(([f, v]) => ["Entrou em " + esc(f), BRL(v)]),
       ["Saiu (despesas e comissões pagas)", "− " + BRL(d.saiu)],
       ["<b>Sobrou (entrou − saiu)</b>", "<b>" + BRL(d.sobrou) + "</b>"],
-      [`Atendimentos concluídos (${d.atendimentos.length})`, BRL(d.totalAtendimentos)],
-      ...(d.atendimentos.length ? [["Ticket médio por atendimento", BRL(d.ticketMedio)]] : []),
+      [`Atendimentos concluídos (${d.atendimentos.length} — ${d.atendRecebidosQtd} recebido(s), ${d.atendFiadoQtd} em fiado aberto)`, BRL(d.totalAtendimentos)],
+      ...(d.atendimentos.length ? [["Ticket médio por atendimento concluído", BRL(d.ticketMedio)]] : []),
       ...(d.vendasAvulsasQtd ? [[`Vendas/recebimentos avulsos (${d.vendasAvulsasQtd})`, BRL(d.vendasAvulsasValor)]] : []),
       ["Faltas / cancelados no período", d.faltas + " / " + d.cancelados],
     ])}
-    <p class="print-note">“Entrou” conta no dia do recebimento: fiado só entra quando o cliente paga.</p>
+    <p class="print-note">“Atendimentos concluídos” conta todos os feitos no período, inclusive fiado. “Entrou” e a comissão só contam o recebido.</p>
     <h2>Quem deve (fiado em aberto) — ${BRL(d.fiadoTotal)}</h2>
     ${tabelaImpressao(["Cliente", "Desde", "Descrição", "Valor"],
       d.fiadoAberto.map(e => [esc(cliDe(e.clienteId).nome), fmtDataBR(e.data), esc(e.descricao), BRL(e.valor)]))}
@@ -1176,9 +1207,9 @@ window.imprimirRelatorio = () => {
       d.atendimentos.map(a => [fmtDataBR(a.agendamento.data) + " " + a.agendamento.hora, esc(a.cliente),
         esc(a.servico), esc(a.profissional), esc(a.forma) + (a.recebido ? "" : " (em aberto)"), BRL(a.valor)]))}
     <h2>Comissões do período</h2>
-    ${tabelaImpressao(["Profissional", "Atendimentos", "Faturou", "Comissão gerada", "Já paga", "A pagar"],
+    ${tabelaImpressao(["Profissional", "Atendimentos recebidos", "Faturou", "Comissão gerada", "Já paga", "A pagar"],
       d.comissoes.map(c => [esc(c.profissional.nome), String(c.qtd), BRL(c.faturou), BRL(c.gerada), BRL(c.paga), BRL(c.aPagar)]))}
-    <p class="print-note">Fiado só gera comissão quando o cliente paga. “A pagar” é a comissão gerada no período ainda não paga.</p>
+    <p class="print-note">Fiado só gera comissão quando o cliente paga — “Atendimentos recebidos” é só quem já pagou. “A pagar” é a comissão gerada no período ainda não paga.</p>
     <h2>Lançamentos do período (${d.lancamentos.length})</h2>
     ${tabelaImpressao(["Data", "Tipo", "Descrição", "Forma", "Valor"],
       d.lancamentos.map(e => [fmtDataBR(e.data), e.tipo === "entrada" ? "Entrada" : "Saída",
@@ -1211,8 +1242,12 @@ window.exportarExcelRelatorio = () => {
   L.push(["Saiu (despesas e comissões pagas)", -d.saiu]);
   L.push(["Sobrou (entrou - saiu)", d.sobrou]);
   L.push(["Atendimentos concluídos (qtd)", d.atendimentos.length]);
-  L.push(["Total em atendimentos", d.totalAtendimentos]);
-  L.push(["Ticket médio por atendimento", +d.ticketMedio.toFixed(2)]);
+  L.push(["Atendimentos recebidos (qtd) — comissão conta nestes", d.atendRecebidosQtd]);
+  L.push(["Atendimentos em fiado aberto (qtd) — sem comissão ainda", d.atendFiadoQtd]);
+  L.push(["Total em atendimentos concluídos (recebido + fiado em aberto)", d.totalAtendimentos]);
+  L.push(["Total recebido nesses atendimentos", d.valorRecebidoAtend]);
+  L.push(["Total em fiado aberto nesses atendimentos", d.valorFiadoAtend]);
+  L.push(["Ticket médio por atendimento concluído", +d.ticketMedio.toFixed(2)]);
   L.push(["Vendas/recebimentos avulsos (qtd)", d.vendasAvulsasQtd]);
   L.push(["Vendas/recebimentos avulsos (valor)", d.vendasAvulsasValor]);
   L.push(["Faltas no período", d.faltas]);
@@ -1233,7 +1268,7 @@ window.exportarExcelRelatorio = () => {
     a.servico, a.profissional, a.forma, a.recebido ? "Recebido" : "Fiado em aberto", a.valor]));
   L.push([]);
   L.push(["COMISSÕES DO PERÍODO"]);
-  L.push(["Profissional", "Atendimentos", "Faturou (R$)", "Comissão gerada (R$)", "Já paga (R$)", "A pagar (R$)"]);
+  L.push(["Profissional", "Atendimentos recebidos", "Faturou (R$)", "Comissão gerada (R$)", "Já paga (R$)", "A pagar (R$)"]);
   d.comissoes.forEach(c => L.push([c.profissional.nome, c.qtd, c.faturou, c.gerada, c.paga, c.aPagar]));
   L.push([]);
   L.push(["LANÇAMENTOS DO PERÍODO"]);
