@@ -123,3 +123,6 @@ caixa → comissões e o link do cliente.
 - Definição única em Relatórios, Comissões, PDF e CSV: "atendimentos concluídos" = todos os feitos no período, inclusive fiado; "atendimentos recebidos" = só os pagos, e é neles que a comissão conta; fiado em aberto fica sem comissão até o cliente pagar. Relatórios mostra a quebra (concluídos — recebidos, em fiado aberto) e Comissões reconcilia o período, sem o mesmo rótulo para contas diferentes.
 - Campo de data sempre dd/mm/aaaa na tela (novo agendamento, promessa de fiado, lançamento manual, período personalizado do relatório): campo texto com máscara e validação, porque o campo nativo segue o idioma do navegador (12/25/2026 em inglês). Exportações já saíam dd/mm/aaaa e continuam batendo com a tela.
 - Continua **sem IA** e R$ 79/mês. Cache `gestao-essencial-v24-rotulos-datas-br`.
+
+## Correção auditoria 2026-12-26 (v25) — banner honesto
+- Banner da demonstração diz o que acontece de verdade: alterações salvas só neste aparelho, nada é enviado. Continua **sem IA** e R$ 79/mês. Cache `gestao-essencial-v25-banner-aparelho`.
